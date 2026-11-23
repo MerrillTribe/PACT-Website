@@ -1,5 +1,3 @@
-
-
 /* =========================================
    PACT CENTRAL EVENTS SCHEDULE
 
@@ -35,23 +33,40 @@ export const eventCategories = {
    Date format: YYYY-MM-DD
    Time format: HH:MM (24-hour)
 
+   Use empty strings for unconfirmed times
+   or locations.
+
    Set homepage: true to allow an event
    to appear in the homepage event card.
    ========================================= */
 
 export const events = [
   {
-    id: 'interface-nov-2026',
+    id: 'interface-feb-2027',
     title: 'PACT Interface Meeting',
     type: 'interface',
-    date: '2026-11-18',
+    date: '2027-02-10',
     startTime: '19:00',
     endTime: '20:00',
     location: 'Provo Fire Station 22',
-    description: 'PACT Radio Trailer Training',
+    description: 'Training topic to be determined.',
     link: '/docs/training/meetings/',
     homepage: true,
   },
+
+{
+  id: 'set-feb-2027',
+  title: 'PACT Simulated Emergency Test',
+  type: 'set',
+  date: '2027-02-20',
+  startTime: '09:00',
+  endTime: '12:00',
+  location: '',
+  description:
+    'Simulated emergency communications exercise to test PACT readiness, coordination, and response procedures. Additional details to be announced.',
+  link: '/docs/training/training-exercises/',
+  homepage: true,
+},
 
   {
     id: 'provo-prepared-2027',
@@ -64,6 +79,45 @@ export const events = [
     description:
       'Annual emergency communications exercise involving neighborhoods, Area Coordination Centers, district operators, and the Provo Emergency Operations Center.',
     link: '/docs/training/training-exercises/',
+    homepage: true,
+  },
+
+  {
+    id: 'interface-may-2027',
+    title: 'PACT Interface Meeting',
+    type: 'interface',
+    date: '2027-05-12',
+    startTime: '19:00',
+    endTime: '20:00',
+    location: 'Quail Orchard Park',
+    description: 'Training topic to be determined.',
+    link: '/docs/training/meetings/',
+    homepage: true,
+  },
+
+  {
+    id: 'interface-aug-2027',
+    title: 'PACT Interface Meeting',
+    type: 'interface',
+    date: '2027-08-11',
+    startTime: '19:00',
+    endTime: '20:00',
+    location: 'Quail Orchard Park',
+    description: 'Training topic to be determined.',
+    link: '/docs/training/meetings/',
+    homepage: true,
+  },
+
+  {
+    id: 'interface-nov-2027',
+    title: 'PACT Interface Meeting',
+    type: 'interface',
+    date: '2027-11-10',
+    startTime: '19:00',
+    endTime: '20:00',
+    location: 'Provo Fire Station 22',
+    description: 'Training topic to be determined.',
+    link: '/docs/training/meetings/',
     homepage: true,
   },
 ];
@@ -123,6 +177,10 @@ export const eventOpportunities = [
  *
  * Events remain upcoming until their
  * scheduled end time has passed.
+ *
+ * For events without confirmed times,
+ * the event remains upcoming through
+ * 11:59 PM on the scheduled date.
  */
 export function getUpcomingEvents(
   eventList = events,
@@ -130,19 +188,15 @@ export function getUpcomingEvents(
 ) {
   return eventList
     .filter((event) => {
-      if (!event.date || !event.startTime) {
+      if (!event.date) {
         return false;
       }
 
-      const endTime = event.endTime || event.startTime;
+      const endTime =
+        event.endTime ||
+        event.startTime ||
+        '23:59';
 
-      const eventEnd = new Date(
-        `${event.date}T${endTime}:00`
-      );
-
-      // Interpret scheduled times in Provo's
-      // America/Denver time zone rather than
-      // the visitor's browser time zone.
       const eventTime = getProvoEventTimestamp(
         event.date,
         endTime
@@ -156,12 +210,12 @@ export function getUpcomingEvents(
     .sort((a, b) => {
       const aTime = getProvoEventTimestamp(
         a.date,
-        a.startTime
+        a.startTime || '00:00'
       );
 
       const bTime = getProvoEventTimestamp(
         b.date,
-        b.startTime
+        b.startTime || '00:00'
       );
 
       return aTime - bTime;
@@ -218,7 +272,10 @@ function getProvoEventTimestamp(date, time) {
       formatter
         .formatToParts(new Date(timestamp))
         .filter((part) => part.type !== 'literal')
-        .map((part) => [part.type, Number(part.value)])
+        .map((part) => [
+          part.type,
+          Number(part.value),
+        ])
     );
 
     const localAsUTC = Date.UTC(
@@ -237,7 +294,8 @@ function getProvoEventTimestamp(date, time) {
   // Two passes handle Mountain Time's
   // daylight-saving offset.
   for (let i = 0; i < 2; i++) {
-    timestamp = utcGuess - getOffset(timestamp);
+    timestamp =
+      utcGuess - getOffset(timestamp);
   }
 
   return timestamp;
@@ -254,3 +312,4 @@ export function getNextEvent(now = new Date()) {
 
   return upcoming[0] || null;
 }
+

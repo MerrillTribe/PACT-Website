@@ -27,7 +27,7 @@ import {
   <div className="pact-interface-next-body">
 
     <div className="pact-interface-next-date">
-      <h2>November 18, 2026</h2>
+      <h2>February 10, 2027</h2>
 
       <div className="pact-interface-next-time">
         <Clock3
@@ -73,7 +73,7 @@ import {
           <span>TRAINING TOPIC</span>
         </div>
 
-        <strong>PACT Radio Trailer</strong>
+        <strong>TBD</strong>
 
       </div>
 
