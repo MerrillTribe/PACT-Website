@@ -1,0 +1,95 @@
+/* PACT My Training dashboard layout */
+.pact-training-level-progress { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1rem; }
+.pact-training-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.pact-training-requests-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.pact-training-level { margin: 0 !important; min-width: 0; }
+.pact-training-summary { cursor: pointer; padding: 0.2rem 0; }
+.pact-training-summary strong, .pact-training-summary small { display: block; margin-left: 0.3rem; }
+.pact-training-summary small { color: var(--ifm-color-content-secondary); margin-top: 0.3rem; }
+.pact-training-details { border-top: 1px solid var(--ifm-color-emphasis-200); padding-top: 1rem; margin-top: 1rem; }
+.pact-training-details h3 { font-size: 1rem; margin: 1.2rem 0 0.4rem; }
+.pact-training-requirement { display: grid; grid-template-columns: 1.3rem minmax(0,1fr); gap: 0.55rem; padding: 0.7rem 0; border-bottom: 1px solid var(--ifm-color-emphasis-200); }
+.pact-training-requirement p { margin: 0.4rem 0; }
+.pact-training-requirement ul { padding-left: 1.3rem; margin: 0.5rem 0; }
+.pact-training-requests-grid { margin-top: 1.5rem; }
+.pact-training-request-column { border: 1px solid var(--ifm-color-emphasis-300); border-radius: 10px; padding: 1rem; min-width: 0; }
+.pact-training-request-column h2 { font-size: 1.3rem; }
+.pact-training-request-column h3 { font-size: 1rem; }
+.pact-requirement-verification { margin: 0; }
+.pact-request-form { display: grid; gap: 0.8rem; padding: 0.8rem 0; }
+.pact-request-form label { display: grid; gap: 0.35rem; font-weight: 600; }
+.pact-request-form select, .pact-request-form input, .pact-request-form textarea { width: 100%; padding: 0.6rem; border-radius: 6px; border: 1px solid var(--ifm-color-emphasis-400); background: var(--ifm-background-color); color: var(--ifm-font-color-base); }
+.pact-request-list { display: grid; gap: 0.6rem; }
+.pact-request-item { display: flex; justify-content: space-between; gap: 0.8rem; align-items: flex-start; border-bottom: 1px solid var(--ifm-color-emphasis-200); padding: 0.65rem 0; }
+.pact-request-item small { display: block; color: var(--ifm-color-content-secondary); }
+.pact-request-status { display: inline-block; white-space: nowrap; font-size: 0.75rem; font-weight: 700; padding: 0.23rem 0.55rem; border-radius: 999px; }
+.pact-request-status--pending { background: #fff0c2; color: #744b00; }
+.pact-request-status--verified { background: #d5f4dd; color: #155f32; }
+.pact-request-status--rejected { background: #f9d9dc; color: #98212d; }
+.pact-request-error { color: var(--ifm-color-danger-dark); }
+@media (max-width: 850px) { .pact-training-level-progress, .pact-training-grid, .pact-training-requests-grid { grid-template-columns: minmax(0,1fr); } }
+
+/* Status displayed inside expanded certification requirements. */
+.pact-training-inline-status { margin-left: 0.65rem; vertical-align: middle; }
+
+/* PACT consistent certification requirement badges */
+.pact-training-requirement-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.7rem;
+}
+.pact-training-requirement-heading .pact-training-inline-status {
+  margin-left: 0;
+}
+.pact-request-status--unverified {
+  background: var(--ifm-color-emphasis-200);
+  color: var(--ifm-font-color-base);
+}
+.pact-request-status--progress {
+  background: #d9eafa;
+  color: #164e78;
+}
+.pact-request-status--optional {
+  background: #ebe3f8;
+  color: #5b3789;
+}
+
+/* Consistent Leadership Dashboard approval sections */
+.pact-leadership-approval-panel {
+  margin-bottom: 1.25rem;
+}
+.pact-leadership-approval-panel > section {
+  margin-bottom: 0 !important;
+}
+.pact-leadership-approval-panel h2 {
+  margin-top: 0;
+  margin-bottom: .65rem;
+}
+.pact-leadership-approval-panel > section > p:first-of-type {
+  margin-bottom: 1.25rem;
+}
+.pact-leadership-approval-panel > section > div:last-child {
+  margin-bottom: 0;
+}
+
+
+/* Leadership membership map and location editor */
+.pact-location-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(310px, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.pact-location-layout--view {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pact-location-map-column { min-width: 0; }
+.pact-location-legend {
+  font-size: 0.88rem;
+  color: var(--ifm-color-content-secondary);
+  margin: 0.6rem 0 0;
+}
+@media (max-width: 1000px) {
+  .pact-location-layout { grid-template-columns: minmax(0, 1fr); }
+}

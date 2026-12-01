@@ -13774,3 +13774,98 @@ bottom: -56px;
     display: block;
   }
 }
+
+
+/* =========================================
+   MEMBER SIGN IN NAVIGATION BUTTON
+   ========================================= */
+
+/* Navigation order:
+   Member Sign In | Search | Light/Dark Toggle */
+
+.navbar__items--right > .pact-member-signin {
+  order: 0;
+}
+
+.navbar__items--right > .navbar__search,
+.navbar__items--right > :has(.navbar__search) {
+  order: 1;
+}
+
+/* Light/Dark toggle — positioned after search */
+.navbar__items--right > [class*="colorModeToggle"],
+.navbar__items--right > :has([class*="toggleButton"]) {
+  order: 2;
+  margin-left: 24px;
+}
+
+/* =========================================
+   REGULAR PAGES — BLUE BUTTON
+   ========================================= */
+
+.navbar__link.pact-member-signin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 15px;
+  margin-right: 14px;
+  border-radius: 6px;
+
+  background-color: #24577d;
+  border: 1px solid #24577d;
+  color: #ffffff !important;
+
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.navbar__link.pact-member-signin:hover {
+  background-color: #183c59;
+  border-color: #183c59;
+  color: #ffffff !important;
+  text-decoration: none;
+}
+
+
+/* =========================================
+   HOMEPAGE — MEMBER SIGN IN & THEME TOGGLE
+   ========================================= */
+
+/* Red sign-in button with white text */
+body:has(.pact-homepage) .navbar__link.pact-member-signin,
+body:has(.pact-homepage) .navbar__link.pact-member-signin:visited {
+  background-color: #a32c37 !important;
+  border-color: #a32c37 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+/* Hover — darker red, still white text */
+body:has(.pact-homepage) .navbar__link.pact-member-signin:hover,
+body:has(.pact-homepage) .navbar__link.pact-member-signin:focus-visible {
+  background-color: #84232d !important;
+  border-color: #84232d !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  text-decoration: none;
+}
+
+/* Homepage theme icon — PACT navy */
+body:has(.pact-homepage)
+.navbar__items--right
+[class*="colorModeToggle"] button {
+  color: #14283c !important;
+}
+
+/* Make SVG icon match PACT navy */
+body:has(.pact-homepage)
+.navbar__items--right
+[class*="colorModeToggle"] svg {
+  color: #14283c !important;
+  stroke: currentColor !important;
+}

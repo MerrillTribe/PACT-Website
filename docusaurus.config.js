@@ -1,5 +1,4 @@
-
- // @ts-check
+// @ts-check
 import {themes as prismThemes} from 'prism-react-renderer';
 
 /** @type {import('@docusaurus/types').Config} */
@@ -53,6 +52,15 @@ const config = {
         theme: {
           customCss: './src/css/custom.css',
         },
+
+        /* =========================================
+           GOOGLE ANALYTICS
+           ========================================= */
+
+        gtag: {
+          trackingID: 'G-P12DHY9SE7',
+          anonymizeIP: true,
+        },
       },
     ],
   ],
@@ -101,7 +109,6 @@ const config = {
     ],
   ],
 
-
   /* =========================================
      PAGE REDIRECTS
      ========================================= */
@@ -119,7 +126,6 @@ const config = {
       },
     ],
   ],
-
 
   /* =========================================
      THEME CONFIGURATION
@@ -153,13 +159,11 @@ const config = {
         },
 
         items: [
-
-{
-  to: '/docs/about-pact/',
-  label: 'About PACT',
-  position: 'left',
-},
-
+          {
+            to: '/docs/about-pact/',
+            label: 'About PACT',
+            position: 'left',
+          },
           {
             to: '/docs/operations/activation',
             label: 'Operations',
@@ -184,6 +188,14 @@ const config = {
             to: '/docs/get-involved',
             label: 'Get Involved',
             position: 'left',
+          },
+
+          // Member Portal
+          {
+            to: '/portal',
+            label: 'Member Sign In',
+            position: 'right',
+            className: 'pact-member-signin',
           },
         ],
       },

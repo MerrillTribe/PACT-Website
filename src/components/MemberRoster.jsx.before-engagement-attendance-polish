@@ -1,0 +1,277 @@
+import React, {useEffect, useMemo, useState} from 'react';
+import {
+  collection,
+  doc,
+  getDocs,
+  serverTimestamp,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
+import {auth, db} from '../lib/pactFirebase';
+import {useTeamCapabilities, TeamCapabilities, CapabilityFilter, CapabilityDetails, matchesCapability} from './MemberCapabilities';
+import MemberEngagement, {useMemberEngagement, EngagementDetails, statuses} from './MemberEngagement';
+
+const LEVELS = {0: 'Not Certified', 1: 'Participant', 2: 'Support', 3: 'Independent', 4: 'Leader'};
+const fields = ['firstName', 'lastName', 'callSign', 'gmrsCallSign', 'district', 'neighborhood', 'licenseType'];
+const text = value => String(value ?? '').trim();
+const certifiedLevel = member => {
+  const n = Number(member.certificationLevel ?? 0);
+  return Number.isInteger(n) && n >= 0 && n <= 4 ? n : 0;
+};
+const fullName = m => text(m.name) || `${text(m.firstName)} ${text(m.lastName)}`.trim() || 'Unnamed member';
+const sortByPactId = (a, b) =>
+  String(a.id || a.memberId || '').localeCompare(
+    String(b.id || b.memberId || ''), undefined, {numeric: true, sensitivity: 'base'}
+  );
+const control = {width: '100%', padding: '0.55rem', maxWidth: '100%'};
+const cell = {padding: '0.65rem', verticalAlign: 'top'};
+
+export default function MemberRoster({
+  role = 'member',
+  onEditLocation = () => {},
+  mapContent = null,
+}) {
+  const canEdit = role === 'admin' || role === 'leader';
+  const canAward = role === 'admin';
+  const [members, setMembers] = useState([]);
+  const capabilities = useTeamCapabilities(role);
+  const [capabilityFilter, setCapabilityFilter] = useState('all');
+  const engagement = useMemberEngagement(members, role);
+  const [engagementFilter, setEngagementFilter] = useState('all');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [search, setSearch] = useState('');
+  const [district, setDistrict] = useState('all');
+  const [level, setLevel] = useState('all');
+  const [expandedId, setExpandedId] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [draft, setDraft] = useState({});
+  const [reason, setReason] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  async function loadMembers() {
+    setLoading(true);
+    setError('');
+    try {
+      const snapshot = await getDocs(collection(db, 'members'));
+      setMembers(snapshot.docs.map(d => ({...d.data(), id: d.id})));
+    } catch (err) {
+      setError(err?.message || 'Unable to load roster.');
+      setMembers([]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { loadMembers(); }, []);
+
+  const districts = useMemo(() => [...new Set(members.map(m => text(m.district)).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, undefined, {numeric: true})), [members]);
+
+  const filtered = useMemo(() => {
+    const term = search.toLowerCase().trim();
+    return members.filter(m => {
+      const haystack = [m.id, m.memberId, m.name, m.firstName, m.lastName, m.callSign, m.gmrsCallSign]
+        .map(text).join(' ').toLowerCase();
+      return (!term || haystack.includes(term)) &&
+        matchesCapability(capabilities, m.id, capabilityFilter) &&
+        (district === 'all' || text(m.district) === district) &&
+        (level === 'all' || certifiedLevel(m) === Number(level)) &&
+        (!engagement.ready || engagementFilter === 'all' || engagement.byId[m.id]?.status === engagementFilter);
+    }).sort(sortByPactId);
+  }, [members, search, district, level, engagement, engagementFilter, capabilities, capabilityFilter]);
+
+  const withCallSign = useMemo(() => filtered.filter(m => Boolean(text(m.callSign))), [filtered]);
+  const withoutCallSign = useMemo(() => filtered.filter(m => !text(m.callSign)), [filtered]);
+
+  function beginEdit(m) {
+    setNotice('');
+    setError('');
+    setExpandedId(m.id);
+    setEditingId(m.id);
+    setDraft(Object.fromEntries(fields.map(k => [k, text(m[k])]).concat([['certificationLevel', certifiedLevel(m)]])));
+    setReason('');
+  }
+
+  async function save(m) {
+    if (!canEdit || saving || editingId !== m.id) return;
+    setError('');
+    setNotice('');
+    const data = Object.fromEntries(fields.map(k => [k, text(draft[k])]));
+    data.callSign = data.callSign.toUpperCase();
+    data.gmrsCallSign = data.gmrsCallSign.toUpperCase();
+    if (!data.firstName || !data.lastName) {
+      setError('First and last names are required.');
+      return;
+    }
+    for (const k of fields) {
+      if (data[k].length > 120) {
+        setError('Profile fields must be 120 characters or fewer.');
+        return;
+      }
+    }
+    const newLevel = Number(draft.certificationLevel);
+    const oldLevel = certifiedLevel(m);
+    const levelChanged = newLevel !== oldLevel;
+    if (levelChanged && !canAward) {
+      setError('Only administrators can change certifications.');
+      return;
+    }
+    if (!Number.isInteger(newLevel) || newLevel < 0 || newLevel > 4) {
+      setError('Select a valid certification level.');
+      return;
+    }
+    if (levelChanged && text(reason).length < 8) {
+      setError('Enter a certification reason (at least 8 characters).');
+      return;
+    }
+    const changed = fields.some(k => text(m[k]) !== data[k]) || levelChanged;
+    if (!changed) {
+      setEditingId(null);
+      setNotice('No changes to save.');
+      return;
+    }
+    data.name = `${data.firstName} ${data.lastName}`;
+    data.updatedAt = serverTimestamp();
+    data.updatedBy = auth.currentUser?.uid || '';
+    setSaving(true);
+    try {
+      if (levelChanged) {
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'members', m.id), {...data, certificationLevel: newLevel});
+        batch.set(doc(collection(db, 'certificationChanges')), {
+          memberId: m.id,
+          previousLevel: oldLevel,
+          newLevel,
+          reason: text(reason),
+          changedBy: auth.currentUser.uid,
+          changedAt: serverTimestamp(),
+        });
+        await batch.commit();
+      } else {
+        await updateDoc(doc(db, 'members', m.id), data);
+      }
+      setEditingId(null);
+      setReason('');
+      setNotice(`Saved profile for ${data.name}.`);
+      await loadMembers();
+    } catch (err) {
+      setError(`Unable to save: ${err?.message || 'Unknown error'}`);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const licensed = members.filter(m => Boolean(text(m.callSign)) ||
+    ['technician', 'general', 'extra', 'amateur extra'].includes(text(m.licenseType).toLowerCase())).length;
+
+  return (
+    <section aria-label="PACT leadership membership roster" style={{marginBottom: '2rem'}}>
+      <h2>Membership Roster</h2>
+      
+      {error && <p role="alert" style={{color: 'var(--ifm-color-danger)'}}>{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+      <div style={{display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '1rem'}}>
+        <div><strong>{members.length}</strong><div>Total members</div></div>
+        <div><strong>{licensed}</strong><div>Amateur operators recorded</div></div>
+        <div><strong>{members.filter(m => certifiedLevel(m) > 0).length}</strong><div>Certified members</div></div>
+        <div><strong>{filtered.length}</strong><div>Matching filters</div></div>
+      </div>
+      <div style={{display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem'}}>
+        {Object.entries(LEVELS).map(([num, name]) => (
+          <span key={num} style={{border: '1px solid var(--ifm-color-emphasis-300)', borderRadius: 8, padding: '0.35rem 0.65rem'}}>
+            Level {num}: {members.filter(m => certifiedLevel(m) === Number(num)).length}
+          </span>
+        ))}
+      </div>
+      <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.75rem', marginBottom: '1rem'}}>
+        <label>Search members<input style={control} type="search" placeholder="Name, call sign, PACT ID" value={search} onChange={e => setSearch(e.target.value)}/></label>
+        <label>District<select style={control} value={district} onChange={e => setDistrict(e.target.value)}>
+          <option value="all">All districts</option>
+          {districts.map(v => <option key={v} value={v}>{v}</option>)}
+        </select></label>
+        <label>Certification<select style={control} value={level} onChange={e => setLevel(e.target.value)}>
+          <option value="all">All levels</option>
+          {Object.entries(LEVELS).map(([num, name]) => <option key={num} value={num}>Level {num} · {name}</option>)}
+        </select></label>
+        <label>Engagement (90 days)<select style={control} disabled={!engagement.ready} value={engagementFilter} onChange={e=>setEngagementFilter(e.target.value)}><option value="all">All engagement levels</option>{statuses.map(v=><option key={v}>{v}</option>)}</select></label>
+        <CapabilityFilter value={capabilityFilter} onChange={setCapabilityFilter} disabled={!capabilities.ready}/>
+      </div>
+      <button type="button" disabled={loading || saving} onClick={loadMembers} style={{marginBottom: '1rem'}}>{loading ? 'Loading…' : 'Refresh roster'}</button>
+      {!loading && !error && !filtered.length && <p>No matching members.</p>}
+      {/* Membership Map */}
+      {!loading && !error && <MemberEngagement members={members} engagement={engagement}/>}
+      {!loading && !error && <TeamCapabilities members={members} state={capabilities}/>}
+      {mapContent}
+
+      {!!filtered.length && [
+        {label: 'Members with Amateur Call Signs', rows: withCallSign},
+        {label: 'Members without Amateur Call Signs', rows: withoutCallSign},
+      ].filter(group => group.rows.length).map(group => (
+        <div key={group.label} style={{marginBottom: '1.5rem'}}>
+          <h3>{group.label} ({group.rows.length})</h3>
+          <div style={{overflowX: 'auto'}}><table className="table table--striped" style={{width: '100%'}}>
+        <thead><tr><th style={cell}>Member</th><th style={cell}>Call sign</th><th style={cell}>District</th><th style={cell}>Certification</th><th style={cell}>Participation (90 days)</th><th style={cell}>Engagement</th><th style={cell}>Details</th></tr></thead>
+        <tbody>{group.rows.map(m => <React.Fragment key={m.id}>
+          <tr>
+            <td style={cell}><strong>{fullName(m)}</strong><div><small>{m.id}</small></div></td>
+            <td style={cell}>{text(m.callSign) || '—'}</td>
+            <td style={cell}>{text(m.district) || '—'}</td>
+            <td style={cell}>Level {certifiedLevel(m)} · {LEVELS[certifiedLevel(m)]}</td>
+            <td style={cell}>{engagement.ready ? engagement.byId[m.id].total : "—"}</td>
+            <td style={cell}>{engagement.ready ? engagement.byId[m.id].status : "—"}</td>
+            <td style={cell}><button type="button" aria-expanded={expandedId === m.id} onClick={() => {setExpandedId(expandedId === m.id ? null : m.id); setEditingId(null);}}>{expandedId === m.id ? 'Hide' : 'View'}</button></td>
+          </tr>
+          {expandedId === m.id && <tr><td colSpan={7} style={cell}>
+            {editingId === m.id ? <div style={{maxWidth: 850}}>
+              <h3>Edit {fullName(m)} ({m.id})</h3>
+              <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.75rem'}}>
+                {fields.map(k => <label key={k} style={{textTransform: 'none'}}>{({firstName:'First name',lastName:'Last name',callSign:'Amateur call sign',gmrsCallSign:'GMRS call sign',district:'District',neighborhood:'Neighborhood',licenseType:'License class'})[k]}
+                  <input style={control} maxLength={120} value={draft[k] || ''} onChange={e => setDraft(s => ({...s, [k]: e.target.value}))}/>
+                </label>)}
+              </div>
+              {canAward && <div style={{marginTop: '1rem', maxWidth: 430}}>
+                <label>Verified certification level
+                  <select style={control} value={draft.certificationLevel} onChange={e => setDraft(s => ({...s, certificationLevel: Number(e.target.value)}))}>
+                    {Object.entries(LEVELS).map(([num, name]) => <option key={num} value={num}>Level {num} · {name}</option>)}
+                  </select>
+                </label>
+                {Number(draft.certificationLevel) !== certifiedLevel(m) && <label>Reason for certification change (required)
+                  <textarea style={control} maxLength={500} rows={3} value={reason} onChange={e => setReason(e.target.value)} placeholder="Record the verified requirement, date, or correction."/>
+                </label>}
+              </div>}
+              <div style={{display: 'flex', gap: '0.5rem', marginTop: '1rem'}}>
+                <button type="button" disabled={saving} onClick={() => save(m)}>{saving ? 'Saving…' : 'Save changes'}</button>
+                <button type="button" disabled={saving} onClick={() => setEditingId(null)}>Cancel</button>
+              </div>
+            </div> : <div>
+              <strong>Member details</strong>
+              <CapabilityDetails state={capabilities} memberId={m.id}/>
+              {engagement.ready && <EngagementDetails data={engagement.byId[m.id]}/>}
+                        {role === 'admin' && (
+                          <div style={{margin: '0.65rem 0'}}>
+                            <button type="button" className="button button--secondary button--sm"
+                              onClick={() => onEditLocation(m.id)}>
+                              Edit Location on Map
+                            </button>
+                          </div>
+                        )}
+              <div>PACT ID: {m.id}</div>
+              <div>GMRS call sign: {text(m.gmrsCallSign) || '—'}</div>
+              <div>License: {text(m.licenseType) || 'Not recorded'}</div>
+              <div>District: {text(m.district) || 'Not recorded'}</div>
+              <div>Neighborhood: {text(m.neighborhood) || 'Not recorded'}</div>
+              {canEdit && <button type="button" style={{marginTop: '0.65rem'}} onClick={() => beginEdit(m)}>Edit member</button>}
+              {!canAward && <p><small>Only administrators can change certification levels.</small></p>}
+            </div>}
+          </td></tr>}
+        </React.Fragment>)}</tbody>
+          </table></div>
+        </div>
+      ))}
+      
+      
+    </section>
+  );
+}
