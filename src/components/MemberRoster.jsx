@@ -1,3 +1,4 @@
+import {districtName, districtNumber, DISTRICT_NAMES, NEIGHBORHOODS} from '../lib/pactDistricts';
 import React, {useEffect, useMemo, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {
@@ -85,8 +86,7 @@ export default function MemberRoster({newMemberFormTarget = null,
 
   useEffect(() => { loadMembers(); }, []);
 
-  const districts = useMemo(() => [...new Set(members.map(m => text(m.district)).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, undefined, {numeric: true})), [members]);
+  const districts = DISTRICT_NAMES;
 
   const filtered = useMemo(() => {
     const term = search.toLowerCase().trim();
@@ -95,7 +95,7 @@ export default function MemberRoster({newMemberFormTarget = null,
         .map(text).join(' ').toLowerCase();
       return (!term || haystack.includes(term)) &&
         matchesCapability(capabilities, m.id, capabilityFilter) &&
-        (district === 'all' || text(m.district) === district) &&
+        (district === 'all' || districtName(m.district) === district) &&
         (level === 'all' || certifiedLevel(m) === Number(level)) &&
         (!engagement.ready || engagementFilter === 'all' || engagement.byId[m.id]?.status === engagementFilter);
     }).sort(sortByPactId);
@@ -173,7 +173,7 @@ export default function MemberRoster({newMemberFormTarget = null,
       }
       setEditingId(null);
       setReason('');
-      setNotice(`Saved profile for ${data.name}.`);
+      setNotice('');
       await loadMembers();
     } catch (err) {
       setError(`Unable to save: ${err?.message || 'Unknown error'}`);
@@ -187,6 +187,11 @@ export default function MemberRoster({newMemberFormTarget = null,
 
   return (
     <section aria-label="PACT leadership membership roster" style={{marginBottom: '2rem'}}>
+
+      {!loading && !error && !filtered.length && <p>No matching members.</p>}
+      {/* Membership Map */}
+      {!loading && !error && <MemberEngagement members={members} engagement={engagement}/>}
+      {mapContent}
       <h2>Membership Roster</h2>
       {role === "admin" && newMemberFormTarget && createPortal(<CreateMemberProfile members={members} loading={loading || !!error} onCreated={loadMembers}/>, newMemberFormTarget)}
       
@@ -198,12 +203,22 @@ export default function MemberRoster({newMemberFormTarget = null,
         <div><strong>{members.filter(m => certifiedLevel(m) > 0).length}</strong><div>Certified members</div></div>
         <div><strong>{filtered.length}</strong><div>Matching filters</div></div>
       </div>
-      <div style={{display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem'}}>
-        {Object.entries(LEVELS).map(([num, name]) => (
-          <span key={num} style={{border: '1px solid var(--ifm-color-emphasis-300)', borderRadius: 8, padding: '0.35rem 0.65rem'}}>
-            Level {num}: {members.filter(m => certifiedLevel(m) === Number(num)).length}
-          </span>
-        ))}
+      <div style={{marginBottom: '1.25rem'}}>
+        <h3>Certification Levels</h3>
+        {Object.entries(LEVELS).map(([num, name]) => {
+          const count = members.filter(m => certifiedLevel(m) === Number(num)).length;
+          const percent = members.length ? count / members.length * 100 : 0;
+          const colors = ['#8793a1', '#57966d', '#3f85b5', '#22845a', '#8067bb'];
+          return <div key={num} style={{marginBottom: '0.65rem'}}>
+            <div style={{display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.9rem'}}>
+              <span>Level {num} · {name}</span>
+              <span><strong>{count}</strong> ({percent.toFixed(1)}%)</span>
+            </div>
+            <div style={{height: 14, borderRadius: 4, background: 'var(--ifm-color-emphasis-200)', overflow: 'hidden'}}>
+              <div style={{height: '100%', width: `${percent}%`, background: colors[Number(num)], borderRadius: 4}}/>
+            </div>
+          </div>;
+        })}
       </div>
       <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.75rem', marginBottom: '1rem'}}>
         
@@ -221,11 +236,6 @@ export default function MemberRoster({newMemberFormTarget = null,
       </div>
       <div style={{marginBottom:"1rem"}}><label>Search members<input style={control} type="search" placeholder="Name, call sign, PACT ID" value={search} onChange={e => setSearch(e.target.value)}/></label></div>
       <button type="button" disabled={loading || saving} onClick={loadMembers} style={{marginBottom: '1rem'}}>{loading ? 'Loading…' : 'Refresh roster'}</button>
-      {!loading && !error && !filtered.length && <p>No matching members.</p>}
-      {/* Membership Map */}
-      {!loading && !error && <MemberEngagement members={members} engagement={engagement}/>}
-      {!loading && !error && <TeamCapabilities members={members} state={capabilities}/>}
-      {mapContent}
 
       {!!filtered.length && [
         {label: 'Members with Amateur Call Signs', rows: withCallSign},
@@ -243,7 +253,7 @@ export default function MemberRoster({newMemberFormTarget = null,
             
             
             
-            <td style={cell}>{text(m.district) || '—'}</td>
+            <td style={cell}>{districtName(m.district) || '—'}</td>
             <td style={cell}>Level {certifiedLevel(m)} · {LEVELS[certifiedLevel(m)]}</td>
             <td style={cell}>{engagement.ready ? engagement.byId[m.id]?.total ?? 0 : "—"}</td>
             <td style={cell}>{engagement.ready ? engagement.byId[m.id]?.allTime ?? 0 : "—"}</td>
@@ -293,7 +303,7 @@ export default function MemberRoster({newMemberFormTarget = null,
               <div>PACT ID: {m.id}</div>
               <div>GMRS call sign: {text(m.gmrsCallSign) || '—'}</div>
               <div>License: {text(m.licenseType) || 'Not recorded'}</div>
-              <div>District: {text(m.district) || 'Not recorded'}</div>
+              <div>District: {districtName(m.district) || 'Not recorded'}</div>
               <div>Neighborhood: {text(m.neighborhood) || 'Not recorded'}</div>
               {canEdit && <button type="button" style={{marginTop: '0.65rem'}} onClick={() => beginEdit(m)}>Edit member</button>}
               {!canAward && <p><small>Only administrators can change certification levels.</small></p>}
@@ -303,8 +313,8 @@ export default function MemberRoster({newMemberFormTarget = null,
           </table></div>
         </div>
       ))}
-      
-      
+
+      {!loading && !error && <TeamCapabilities members={members} state={capabilities}/>}
     </section>
   );
 }
@@ -324,6 +334,7 @@ function CreateMemberProfile({members,loading,onCreated}) {
     const data=Object.fromEntries(fields.map(k=>[k,text(draft[k])]));
     data.callSign=data.callSign.toUpperCase();data.gmrsCallSign=data.gmrsCallSign.toUpperCase();
     if(!/^PACT-[0-9]{2,8}$/.test(memberId)||!data.firstName||!data.lastName){setError('Enter a valid PACT ID and both names.');return;}
+    if(!DISTRICT_NAMES.includes(data.district)||!(NEIGHBORHOODS[data.district]||[]).includes(data.neighborhood)){setError('Select a district and a valid neighborhood.');return;}
     if(members.some(m=>m.id===memberId||(data.callSign&&text(m.callSign).toUpperCase()===data.callSign))){setError('This PACT ID or amateur call sign already exists. Review the roster.');return;}
     if(!window.confirm('Create '+memberId+' for '+data.firstName+' '+data.lastName+' at certification Level 0?'))return;
     setBusy(true);
@@ -342,11 +353,11 @@ function CreateMemberProfile({members,loading,onCreated}) {
     }catch(err){setError(err.message||'Could not create profile.');}finally{setBusy(false);}
   }
   return <section style={{border:'1px solid var(--ifm-color-emphasis-300)',borderRadius:12,padding:'1rem',margin:'1rem 0'}}>
-    <h3>Create New Member Profile</h3><p><small>Administrator only. Creates a Level 0 roster profile, not a login or an account link. Contact details are saved separately in leadership-only records.</small></p>
+    <h2>Create New Member Profile</h2><p><small>Administrator only. Creates a Level 0 roster profile, not a login or an account link. Contact details are saved separately in leadership-only records.</small></p>
     <form onSubmit={create}><fieldset disabled={busy||loading} style={{border:0,padding:0,margin:0,minWidth:0}}>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(175px,1fr))',gap:'0.75rem'}}>
         <label>PACT ID<input style={control} value={id||suggested} onChange={ev=>setId(ev.target.value)} maxLength={13} required/></label>
-        {fields.map(k=><label key={k}>{labels[k]}{k==='district'?<select style={control} value={draft[k]} onChange={ev=>setDraft(old=>({...old,[k]:ev.target.value}))}><option value="">Unassigned</option>{[1,2,3,4,5].map(n=><option key={n} value={String(n)}>District {n}</option>)}</select>:k==='licenseType'?<select style={control} value={draft[k]} onChange={ev=>setDraft(old=>({...old,[k]:ev.target.value}))}><option value="">Not recorded</option>{['Technician','General','Extra'].map(v=><option key={v}>{v}</option>)}</select>:<input style={control} maxLength={120} required={k==='firstName'||k==='lastName'} value={draft[k]} onChange={ev=>setDraft(old=>({...old,[k]:ev.target.value}))}/>}</label>)}
+        {fields.map(k=><label key={k}>{labels[k]}{k==='district'?<select required style={control} value={draft[k]} onChange={ev=>setDraft(old=>({...old,district:ev.target.value,neighborhood:""}))}><option value="">Select district</option>{DISTRICT_NAMES.map(n=><option key={n} value={n}>{n}</option>)}</select>:k==='neighborhood'?<select required style={control} value={draft.neighborhood} disabled={!draft.district} onChange={ev=>setDraft(old=>({...old,neighborhood:ev.target.value}))}><option value="">Select neighborhood</option>{(NEIGHBORHOODS[draft.district]||[]).map(n=><option key={n} value={n}>{n}</option>)}</select>:k==='licenseType'?<select style={control} value={draft[k]} onChange={ev=>setDraft(old=>({...old,[k]:ev.target.value}))}><option value="">Not recorded</option>{['Technician','General','Extra'].map(v=><option key={v}>{v}</option>)}</select>:<input style={control} maxLength={120} required={k==='firstName'||k==='lastName'} value={draft[k]} onChange={ev=>setDraft(old=>({...old,[k]:ev.target.value}))}/>}</label>)}
         {['phone','email','address','city'].map(k=><label key={k}>{{phone:'Phone number',email:'Email address',address:'Street address',city:'City'}[k]}<input style={control} type={k==='email'?'email':k==='phone'?'tel':'text'} maxLength={k==='email'?254:k==='address'?200:k==='city'?100:60} value={draft[k]} onChange={ev=>setDraft(old=>({...old,[k]:ev.target.value}))}/></label>)}
       </div><button type="submit" className="button button--primary" style={{marginTop:'1rem'}}>{busy?'Creating…':'Create Member Profile'}</button>
     </fieldset></form>{error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}

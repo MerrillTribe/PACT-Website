@@ -1,3 +1,4 @@
+import {districtName, districtNumber, DISTRICT_NAMES, NEIGHBORHOODS} from '../lib/pactDistricts';
 import React, {useEffect, useMemo, useState} from 'react';
 import {collection, onSnapshot} from 'firebase/firestore';
 import {db} from '../lib/pactFirebase';
@@ -67,7 +68,7 @@ export default function MemberEngagement({members,engagement}){
   const months=Array.from({length:historyMonths},(_,i)=>{const d=new Date(today.slice(0,7)+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+i-historyMonths+1);return d.toISOString().slice(0,7);});
   const series=months.map(month=>({month,counts:Object.keys(categories).map(k=>new Set(records.filter(r=>r.kind===k&&r.date.startsWith(month)).map(r=>r.id)).size)}));
   const max=Math.max(1,...series.flatMap(s=>s.counts));
-  const districts=[1,2,3,4,5,'Unassigned'].map(d=>{const rows=members.filter(m=>{const v=String(m.district||'').match(/\b[1-5]\b/);return d==='Unassigned'?!v:v&&Number(v[0])===d;});return {d,n:rows.length,a:rows.filter(m=>byId[m.id].total>0).length};});
+  const districts=[1,2,3,4,5,'Unassigned'].map(d=>{const rows=members.filter(m=>{const v=districtNumber(m.district);return d==='Unassigned'?!v:v===d;});return {d,n:rows.length,a:rows.filter(m=>byId[m.id].total>0).length};});
   return <section style={panel} aria-label="Member engagement">
     <h2>Member Engagement</h2><p>Last 90 days · Verified attendance only</p>
     <div style={{display:'flex',flexWrap:'wrap',gap:'2rem',marginBottom:'1rem'}}>{[['Total members',total],['Participating members',active],['Participation rate',total?`${percent(active,total)}%`:'—']].map(([label,n])=><div key={label}><strong style={{fontSize:'1.5rem'}}>{n}</strong><div>{label}</div></div>)}</div>
@@ -80,7 +81,7 @@ export default function MemberEngagement({members,engagement}){
     <div style={{overflowX:'auto'}}><div style={{display:'flex',gap:8,minWidth:Math.max(560,historyMonths*128),height:190,marginTop:12}}>{series.map(s=><div key={s.month} style={{flex:1,display:'flex',flexDirection:'column',minWidth:0}}><div style={{flex:1,display:'flex',alignItems:'end',justifyContent:'center',gap:3,paddingTop:22}}>{s.counts.map((n,i)=><div key={i} title={`${monthLabel(s.month)}: ${Object.values(categories)[i]} — ${n}`} style={{position:'relative',width:'22%',height:'100%',minWidth:20}}><div style={{position:'absolute',bottom:0,left:2,right:2,background:colors[i],height:`${n/max*100}%`,minHeight:n?3:0}}/><span data-monthly-value style={{position:'absolute',bottom:`calc(${n/max*100}% + 3px)`,left:0,right:0,textAlign:'center',fontSize:'0.72rem',fontWeight:600,lineHeight:'16px',fontVariantNumeric:'tabular-nums'}}>{n}</span></div>)}</div><small style={{textAlign:'center',whiteSpace:'nowrap',fontSize:'0.78rem'}}>{monthLabel(s.month)}</small></div>)}</div></div>
     <details><summary>Monthly participation values</summary><div style={{overflowX:'auto'}}><table><thead><tr><th>Month</th>{Object.values(categories).map(v=><th key={v}>{v}</th>)}</tr></thead><tbody>{series.map(s=><tr key={s.month}><td>{monthLabel(s.month)}</td>{s.counts.map((n,i)=><td key={i}>{n}</td>)}</tr>)}</tbody></table></div></details>
     <hr/><h3>Participation by District</h3><p><small>Members with at least one verified activity in the last 90 days.</small></p>
-    {districts.filter(x=>x.d!=='Unassigned'||x.n).map(x=><div key={x.d} style={{marginBottom:10}}><div style={{display:'flex',justifyContent:'space-between'}}><span>{x.d==='Unassigned'?x.d:`District ${x.d}`}</span><strong>{x.a}/{x.n} · {x.n?`${percent(x.a,x.n)}%`:'—'}</strong></div><div style={{height:9,background:'var(--ifm-color-emphasis-200)',borderRadius:6}}><div style={{height:9,width:`${percent(x.a,x.n)}%`,background:'#3478b8',borderRadius:6}}/></div></div>)}
+    {districts.filter(x=>x.d!=='Unassigned'||x.n).map(x=><div key={x.d} style={{marginBottom:10}}><div style={{display:'flex',justifyContent:'space-between'}}><span>{x.d==='Unassigned'?x.d:districtName(x.d)}</span><strong>{x.a}/{x.n} · {x.n?`${percent(x.a,x.n)}%`:'—'}</strong></div><div style={{height:9,background:'var(--ifm-color-emphasis-200)',borderRadius:6}}><div style={{height:9,width:`${percent(x.a,x.n)}%`,background:'#3478b8',borderRadius:6}}/></div></div>)}
     <small>Only attendance recorded in the portal is reflected. Zero records do not establish inactivity; historical records may be incomplete.</small>
   </section>;
 }

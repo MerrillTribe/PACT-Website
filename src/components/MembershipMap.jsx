@@ -1,3 +1,4 @@
+import {districtName, districtNumber, DISTRICT_NAMES, NEIGHBORHOODS} from '../lib/pactDistricts';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {collection, doc, onSnapshot, serverTimestamp, setDoc} from 'firebase/firestore';
 import {auth, db} from '../lib/pactFirebase';
@@ -13,7 +14,7 @@ function popupContent(person, loc) {
   heading.textContent = person?.name || 'PACT member';
   root.appendChild(heading);
   [person?.callSign || 'No amateur call sign', [loc.address, loc.city].filter(Boolean).join(', '),
-    person?.district ? `District ${person.district}` : ''].filter(Boolean).forEach(s => {
+    person?.district ? districtName(person.district) : ''].filter(Boolean).forEach(s => {
     const line = document.createElement('div');
     line.textContent = s;
     root.appendChild(line);
@@ -104,7 +105,7 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
     return Object.entries(locations).filter(([id, loc]) => {
       const p = people[id];
       if (!p || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) return false;
-      if (district !== 'all' && String(p.district || '').replace(/[^0-9]/g, '') !== district) return false;
+      if (district !== 'all' && String(districtNumber(p.district)) !== district) return false;
       return !needle || [id, p.name, p.callSign, loc.address, loc.city]
         .some(v => String(v || '').toLowerCase().includes(needle));
     });
@@ -193,7 +194,7 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
         <label style={{flex: '1 1 160px'}}>District
           <select value={district} onChange={e => setDistrict(e.target.value)} style={{width: '100%'}}>
             <option value="all">All districts</option>
-            {[1, 2, 3, 4, 5].map(n => <option value={String(n)} key={n}>District {n}</option>)}
+            {[1, 2, 3, 4, 5].map(n => <option value={String(n)} key={n}>{districtName(n)}</option>)}
           </select>
         </label>
         <label style={{flex: '2 1 240px'}}>Search map
