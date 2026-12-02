@@ -3,7 +3,7 @@ title: PACT Member Portal
 description: Introducing the PACT Member Portal, a centralized platform for tracking training and certification progress, recording participation, recognizing achievements, and strengthening emergency communications readiness.
 date: 2026-12-01
 tags:
-  - General Announcements
+  - general-announcement
 ---
 
 We are excited to announce the launch of the [**PACT Member Portal**](/portal/), a centralized platform designed to help members track their training, participation, achievements, and emergency communications readiness.
