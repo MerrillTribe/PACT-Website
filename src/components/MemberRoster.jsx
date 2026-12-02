@@ -5,6 +5,8 @@ import {
   collection,
   doc,
   getDocs,
+  query,
+  where,
   runTransaction,
   onSnapshot,
   serverTimestamp,
@@ -69,6 +71,20 @@ export default function MemberRoster({newMemberFormTarget = null,
   const [draft, setDraft] = useState({});
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
+
+  async function importGuestAttendance(m) {
+    if (!canAward || saving) return;
+    setSaving(true); setError(''); setNotice('');
+    try {
+      const call = text(m.callSign).toUpperCase();
+      const guests = await findGuestAttendance(call);
+      if (!guests.length) { setNotice('No matching verified guest check-ins found.'); return; }
+      if (!window.confirm(`Transfer ${guests.length} guest check-ins for ${call} to ${m.id}?`)) return;
+      const result = await reconcileGuestAttendance(m.id, call, guests);
+      await loadMembers(); setNotice(result);
+    } catch (err) { setError(err.message || 'Unable to import guest attendance.'); }
+    finally { setSaving(false); }
+  }
 
   async function loadMembers() {
     setLoading(true);
@@ -244,7 +260,7 @@ export default function MemberRoster({newMemberFormTarget = null,
         <div key={group.label} style={{marginBottom: '1.5rem'}}>
           <h3>{group.label} ({group.rows.length})</h3>
           <div style={{overflowX: 'auto'}}><table className="table table--striped" style={{display:'table',width:'100%',tableLayout:'fixed'}}>
-        <colgroup>{[20,12,8,15,11,11,16,7].map((w,i)=><col key={i} style={{width:w+'%'}}/>)}</colgroup>
+        <colgroup>{[20,8,12,15,11,11,16,7].map((w,i)=><col key={i} style={{width:w+'%'}}/>)}</colgroup>
         <thead><tr><th style={cell}>Member</th><th style={cell}>Call sign</th><th style={cell}>District</th><th style={cell}>Certification</th><th style={cell} title="Verified participation records in the last 90 days">Recent Participation</th><th style={cell}>All Time Participation</th><th style={cell}>Engagement</th><th style={cell}>Details</th></tr></thead>
         <tbody>{group.rows.map(m => <React.Fragment key={m.id}>
           <tr>
@@ -305,6 +321,7 @@ export default function MemberRoster({newMemberFormTarget = null,
               <div>License: {text(m.licenseType) || 'Not recorded'}</div>
               <div>District: {districtName(m.district) || 'Not recorded'}</div>
               <div>Neighborhood: {text(m.neighborhood) || 'Not recorded'}</div>
+              {canAward && text(m.callSign) && <div><button type="button" disabled={saving} onClick={() => importGuestAttendance(m)}>Import guest attendance</button></div>}
               {canEdit && <button type="button" style={{marginTop: '0.65rem'}} onClick={() => beginEdit(m)}>Edit member</button>}
               {!canAward && <p><small>Only administrators can change certification levels.</small></p>}
             </div>}
@@ -319,6 +336,38 @@ export default function MemberRoster({newMemberFormTarget = null,
   );
 }
 
+
+// Historical guest attendance reconciliation (administrator only).
+async function findGuestAttendance(callSign) {
+  if (!/^[A-Z0-9]{2,24}$/.test(callSign)) return [];
+  const snap = await getDocs(query(collection(db, 'netAttendance'), where('callSign', '==', callSign)));
+  return snap.docs.filter(d => d.data().attendeeType === 'guest' && d.data().verified === true);
+}
+
+async function reconcileGuestAttendance(memberId, callSign, guests) {
+  let transferred = 0, skipped = 0, failed = 0;
+  for (const guest of guests) {
+    try {
+      const result = await runTransaction(db, async tx => {
+        const source = await tx.get(guest.ref);
+        if (!source.exists()) return false;
+        const g = source.data();
+        if (g.attendeeType !== 'guest' || g.callSign !== callSign || g.verified !== true) return false;
+        const target = doc(db, 'netAttendance', g.sessionId + '_' + memberId);
+        const audit = doc(db, 'guestAttendanceTransfers', guest.id);
+        const existing = await tx.get(target);
+        if (existing.exists()) return false;
+        const {attendeeType, ...original} = g;
+        tx.set(target, {...original, memberId});
+        tx.set(audit, {memberId, transferredBy: auth.currentUser.uid, transferredAt: serverTimestamp()});
+        tx.delete(guest.ref);
+        return true;
+      });
+      if (result) transferred++; else skipped++;
+    } catch (err) { failed++; console.error('Guest attendance transfer failed', guest.id, err); }
+  }
+  return `${transferred} historical check-ins transferred; ${skipped} skipped (already recorded or unavailable); ${failed} failed. ${failed ? 'Use Import guest attendance in the member details to retry.' : ''}`;
+}
 
 // Creation is additionally enforced by Firestore rules; transactions cannot overwrite a profile.
 function CreateMemberProfile({members,loading,onCreated}) {
@@ -339,6 +388,8 @@ function CreateMemberProfile({members,loading,onCreated}) {
     if(!window.confirm('Create '+memberId+' for '+data.firstName+' '+data.lastName+' at certification Level 0?'))return;
     setBusy(true);
     try{
+      const guests = await findGuestAttendance(data.callSign);
+      const transfer = guests.length > 0 && window.confirm(`Found ${guests.length} verified guest check-ins for ${data.callSign}. Transfer them to ${memberId}?`);
       const ref=doc(db,'members',memberId);
       const privateRef=doc(db,'memberPrivate',memberId);
       const contact=Object.fromEntries(['phone','email','address','city'].map(k=>[k,text(draft[k])]));
@@ -349,7 +400,8 @@ function CreateMemberProfile({members,loading,onCreated}) {
         tx.set(ref,{...data,memberId,name:data.firstName+' '+data.lastName,certificationLevel:0,certificationSource:'new_member',createdAt:serverTimestamp(),createdBy:auth.currentUser.uid,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid});
         tx.set(privateRef,{memberId,...contact,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});
       });
-      setDraft(blank);setId('');setMessage('Created '+memberId+'.');await onCreated();
+      const result = transfer ? await reconcileGuestAttendance(memberId, data.callSign, guests) : '';
+      setDraft(blank);setId('');setMessage('Created '+memberId+'. '+result);await onCreated();
     }catch(err){setError(err.message||'Could not create profile.');}finally{setBusy(false);}
   }
   return <section style={{border:'1px solid var(--ifm-color-emphasis-300)',borderRadius:12,padding:'1rem',margin:'1rem 0'}}>
