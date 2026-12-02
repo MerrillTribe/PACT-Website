@@ -12,9 +12,8 @@ PACT would like to thank Provo City for installing the repeater and making it av
 
 ### Provo City Repeater
 
-**Input (TX):** 448.575 MHz  
-**Output (RX):** 443.575 MHz  
-**CTCSS:** 123.0 Hz  
+**448.575 MHz (-) / 123.0 Hz**
+
 **Location:** Provo City Hall
 
 <div style={{ textAlign: 'center', margin: '2rem 0' }}>

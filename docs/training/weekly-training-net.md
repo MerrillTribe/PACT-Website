@@ -392,9 +392,7 @@ The remainder of the net will be conducted on the **Provo City repeater**.
 
 The Provo City repeater uses the following settings:
 
-- **Receive (Output):** 443.575 MHz
-- **Transmit (Input):** 448.575 MHz
-- **CTCSS Tone:** 123.0 Hz
+- 448.575 MHz (-) / 123.0 Hz
 
 Please switch to the repeater now.
 

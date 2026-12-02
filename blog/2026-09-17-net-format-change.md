@@ -23,9 +23,7 @@ After check-ins are complete, participants will switch to the **Provo City Repea
 Announcements, traffic, and the weekly training topic will now take place on the Provo City Repeater instead of the '47 repeater:
 
 **Provo City Repeater**  
-**Output (RX):** 443.575 MHz  
-**Input (TX):** 448.575 MHz  
-**CTCSS:** 123.0 Hz
+448.575 MHz (-) / 123.0 Hz
 
 Members are encouraged to participate each Wednesday to practice radio procedures, stay informed, and build familiarity with PACT communications.
 
