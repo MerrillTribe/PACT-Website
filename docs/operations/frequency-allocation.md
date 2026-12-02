@@ -86,7 +86,7 @@ export function RepeaterSelector() {
           </div>
 
           <div className="pact-repeater-value">
-            {isRadio ? '443.575' : '448.575'}
+            {isRadio ? '448.575' : '443.575'}
           </div>
 
           <div className="pact-repeater-unit">
@@ -100,7 +100,7 @@ export function RepeaterSelector() {
           </div>
 
           <div className="pact-repeater-value">
-            {isRadio ? '448.575' : '443.575'}
+            {isRadio ? '443.575' : '448.575'}
           </div>
 
           <div className="pact-repeater-unit">
@@ -122,7 +122,7 @@ export function RepeaterSelector() {
         <div>
           <span>Frequency Offset</span>
           <strong>
-            {isRadio ? '+5.000 MHz' : '−5.000 MHz (TX−RX)'}
+            {isRadio ? '−5.000 MHz' : '+5.000 MHz (TX−RX)'}
           </strong>
         </div>
 
@@ -132,25 +132,25 @@ export function RepeaterSelector() {
 
       <p className="pact-repeater-description">
         {isRadio
-          ? 'Your radio receives on 443.575 MHz and transmits on 448.575 MHz. Program a +5.000 MHz offset and a 123.0 Hz transmit CTCSS tone.'
-          : 'The repeater receives on 448.575 MHz and transmits on 443.575 MHz. Its transmit frequency is 5.000 MHz below its receive frequency.'}
+          ? 'Your radio receives on 448.575 MHz and transmits on 443.575 MHz. Program a −5.000 MHz offset and a 123.0 Hz transmit CTCSS tone.'
+          : 'The repeater receives on 443.575 MHz and transmits on 448.575 MHz. Its transmit frequency is 5.000 MHz above its receive frequency.'}
       </p>
 
-{/* Repeater coverage map */}
+      {/* Repeater coverage map */}
 
-<div className="pact-repeater-map-action">
-  <a
-    className="pact-primary-button"
-    href="/repeater-map/?view=provo-coverage"
-  >
-    <Map
-      size={18}
-      strokeWidth={2}
-      aria-hidden="true"
-    />
-    <span>VIEW REPEATER COVERAGE MAP</span>
-  </a>
-</div>
+      <div className="pact-repeater-map-action">
+        <a
+          className="pact-primary-button"
+          href="/repeater-map/?view=provo-coverage"
+        >
+          <Map
+            size={18}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          <span>VIEW REPEATER COVERAGE MAP</span>
+        </a>
+      </div>
 
     </div>
   );
