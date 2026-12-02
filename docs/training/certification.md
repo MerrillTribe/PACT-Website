@@ -7,11 +7,11 @@ import { Download } from 'lucide-react';
 
 # Certification Levels
 
-The Provo Auxiliary Communications Team (PACT) certification program is designed to prepare members for emergency operations through structured training and real-world participation.
+The Provo Auxiliary Communications Team (PACT) certification program is designed to prepare members for emergency communications operations through structured training and practical experience.
 
-Participation is not required, but it is strongly encouraged.
+Participation in the certification program is voluntary but strongly encouraged. As members progress through the certification levels, they build confidence, develop technical proficiency, and become increasingly familiar with their equipment and PACT’s operational procedures.
 
-As members progress through certification levels, they develop increased confidence, technical proficiency, and familiarity with communication equipment and procedures.
+Members are expected to maintain all equipment required for the certification levels they have attained in good working order to ensure continued operational readiness.
 
 <div className="cert-path-title">CERTIFICATION LEVELS</div>
 
@@ -75,13 +75,11 @@ As members progress through certification levels, they develop increased confide
 
 ## How Do I Get Credit?
 
-After completing all requirements for a certification level, email the PACT [**Membership Coordinator**](/docs/resources/leadership-team) for verification. Once approved, your certification will be recorded and you will receive a signed certificate at the next quarterly interface meeting.
+Use the [**PACT Member Portal**](/portal/) to track your certification progress, record completed requirements, and submit them for leadership verification. Once all requirements for a certification level have been completed and approved, your certification will be recorded in your member profile, and you will receive a signed certificate at the next quarterly interface meeting.
 
-Members are expected to maintain the equipment required for each certification level they have completed.
+While participation with other organizations is encouraged, only officially sponsored PACT activities count toward certification requirements. A list of qualifying events can be found on the [**Exercises**](/docs/training/training-exercises) & [**Events**](/docs/training/events) pages.
 
-While participation with other organizations is encouraged, only officially sponsored PACT activities count toward certification requirements. A list of qualifying events can be found on the [**Training Exercises & Events**](/docs/training/training-exercises) page.
-
-PACT’s certification program is similar to the UCARES certification requirements for those pursuing both programs.
+PACT’s certification program closely aligns with UCARES certification requirements to support members pursuing both programs, while incorporating modifications tailored to the operational needs of PACT and those serving the Provo community.
 
 ---
 
