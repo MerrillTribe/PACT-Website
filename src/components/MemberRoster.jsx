@@ -1,3 +1,4 @@
+import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import {districtName, districtNumber, DISTRICT_NAMES, NEIGHBORHOODS} from '../lib/pactDistricts';
 import React, {useEffect, useMemo, useState} from 'react';
 import {createPortal} from 'react-dom';
@@ -8,7 +9,6 @@ import {
   query,
   where,
   runTransaction,
-  onSnapshot,
   serverTimestamp,
   updateDoc,
   writeBatch,
@@ -81,7 +81,7 @@ export default function MemberRoster({newMemberFormTarget = null,
       if (!guests.length) { setNotice('No matching verified guest check-ins found.'); return; }
       if (!window.confirm(`Transfer ${guests.length} guest check-ins for ${call} to ${m.id}?`)) return;
       const result = await reconcileGuestAttendance(m.id, call, guests);
-      await loadMembers(); setNotice(result);
+      setNotice(result);
     } catch (err) { setError(err.message || 'Unable to import guest attendance.'); }
     finally { setSaving(false); }
   }
@@ -100,7 +100,20 @@ export default function MemberRoster({newMemberFormTarget = null,
     }
   }
 
-  useEffect(() => { loadMembers(); }, []);
+  // Share the live roster with the map and approval panels. Manual refresh
+  // remains available; ordinary writes already update this listener.
+  useEffect(() => {
+    if (!db || !canEdit) return;
+    setLoading(true);
+    return onSnapshot(collection(db, 'members'), snapshot => {
+      setMembers(snapshot.docs.map(d => ({...d.data(), id: d.id})));
+      setLoading(false);
+    }, err => {
+      setMembers([]);
+      setError(err.message || 'Unable to load roster.');
+      setLoading(false);
+    });
+  }, [canEdit]);
 
   const districts = DISTRICT_NAMES;
 
@@ -190,7 +203,6 @@ export default function MemberRoster({newMemberFormTarget = null,
       setEditingId(null);
       setReason('');
       setNotice('');
-      await loadMembers();
     } catch (err) {
       setError(`Unable to save: ${err?.message || 'Unknown error'}`);
     } finally {
@@ -209,7 +221,7 @@ export default function MemberRoster({newMemberFormTarget = null,
       {!loading && !error && <MemberEngagement members={members} engagement={engagement}/>}
       {mapContent}
       <h2>Membership Roster</h2>
-      {role === "admin" && newMemberFormTarget && createPortal(<CreateMemberProfile members={members} loading={loading || !!error} onCreated={loadMembers}/>, newMemberFormTarget)}
+      {role === "admin" && newMemberFormTarget && createPortal(<CreateMemberProfile members={members} loading={loading || !!error} onCreated={() => {}}/>, newMemberFormTarget)}
       
       {error && <p role="alert" style={{color: 'var(--ifm-color-danger)'}}>{error}</p>}
       {notice && <p role="status">{notice}</p>}

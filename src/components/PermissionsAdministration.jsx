@@ -1,12 +1,20 @@
+import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import React, {useEffect, useState} from 'react';
-import {collection, doc, onSnapshot, runTransaction, serverTimestamp} from 'firebase/firestore';
+import {collection, doc, runTransaction, serverTimestamp} from 'firebase/firestore';
 import {auth, db} from '../lib/pactFirebase';
 
 const labels = {member:'Member', netControl:'Net Control', leader:'Leadership', admin:'Administrator'};
 const effectiveRole = data => data?.active === true && ['admin','leader','netControl'].includes(data.role) ? data.role : 'member';
 
 export default function PermissionsAdministration({role}) {
-  return role === 'admin' ? <PermissionsPanel/> : null;
+  const [expanded, setExpanded] = useState(false);
+  if (role !== 'admin') return null;
+  return <section style={{border:'1px solid var(--ifm-color-emphasis-300)',borderRadius:12,padding:'1rem',margin:'1rem 0'}}>
+    <h2 style={{marginBottom:'.5rem'}}>Permissions Administration</h2>
+    <button type="button" className="button button--secondary" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?'Hide permissions':'Manage permissions'}</button>
+    {!expanded && <p style={{margin:'.5rem 0 0'}}>Expand to view and manage member roles.</p>}
+    {expanded && <PermissionsPanel/>}
+  </section>;
 }
 
 function PermissionsPanel() {
@@ -62,8 +70,7 @@ function PermissionsPanel() {
     } catch(err) {setSaveError(err.message || 'Unable to change permissions.');}
     finally {setBusy('');}
   }
-  return <section style={{border:'1px solid var(--ifm-color-emphasis-300)',borderRadius:12,padding:'1rem',margin:'1rem 0'}}>
-    <h2>Permissions Administration</h2>
+  return <section style={{marginTop:'1rem'}}>
     <p>Manage portal access for linked members. Administrator access only. Role changes take effect in security rules immediately; affected members should sign out and back in to refresh their dashboard.</p>
     {Object.entries(errors).filter(([,v])=>v).map(([k,v])=><p role="alert" key={k}>Unable to load {k}: {v}</p>)}
     {!ready && !Object.values(errors).some(Boolean) && <p>Loading permissions…</p>}

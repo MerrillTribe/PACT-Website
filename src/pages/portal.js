@@ -1,3 +1,4 @@
+import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import PermissionsAdministration from '../components/PermissionsAdministration';
 import PersonalReadiness from '../components/PersonalReadiness';
 import MemberCapabilities from '../components/MemberCapabilities';
@@ -24,7 +25,6 @@ import {
   getDoc,
   query,
   where,
-  onSnapshot,
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore';
@@ -78,8 +78,6 @@ export default function Portal() {
 
   const [tab, setTab] = useState('training');
 
-  const [claims, setClaims] = useState([]);
-  const [approvals, setApprovals] = useState([]);
 
   function reportError(label, error) {
     const result = diagnosticMessage(label, error);
@@ -116,8 +114,6 @@ export default function Portal() {
         setMemberId(null);
         setRole('member');
 
-        setClaims([]);
-        setApprovals([]);
         setDiagnostics([]);
         setMessage('');
 
@@ -281,73 +277,6 @@ export default function Portal() {
       unsubscribe();
     };
   }, []);
-
-  // ====================================================
-  // MEMBER PARTICIPATION RECORDS
-  // ====================================================
-
-  useEffect(() => {
-    if (!db || !memberId) return;
-
-    const attendanceQuery = query(
-      collection(db, 'participationClaims'),
-      where('memberId', '==', memberId)
-    );
-
-    return onSnapshot(
-      attendanceQuery,
-      snapshot => {
-        setClaims(
-          snapshot.docs.map(item => ({
-            id: item.id,
-            ...item.data(),
-          }))
-        );
-      },
-      error => {
-        reportError(
-          'Participation claims',
-          error
-        );
-      }
-    );
-  }, [memberId]);
-
-  // ====================================================
-  // LEADERSHIP APPROVAL QUEUE
-  // ====================================================
-
-  useEffect(() => {
-    if (
-      !db ||
-      !['admin', 'leader'].includes(role)
-    ) {
-      return;
-    }
-
-    const pendingQuery = query(
-      collection(db, 'participationClaims'),
-      where('status', '==', 'pending')
-    );
-
-    return onSnapshot(
-      pendingQuery,
-      snapshot => {
-        setApprovals(
-          snapshot.docs.map(item => ({
-            id: item.id,
-            ...item.data(),
-          }))
-        );
-      },
-      error => {
-        reportError(
-          'Leadership approval queue',
-          error
-        );
-      }
-    );
-  }, [role]);
 
   // ====================================================
   // LOGIN AND REGISTRATION
@@ -739,7 +668,7 @@ export default function Portal() {
               <Training
                 member={member}
                 memberId={memberId}
-                claims={claims}
+                key={memberId}
               />
             )}
 
@@ -758,7 +687,7 @@ export default function Portal() {
             {tab === 'leadership' &&
               ['admin', 'leader'].includes(role) && (
                 <Leadership
-                  approvals={approvals}
+                  key={user.uid}
                   notify={setMessage}
                   role={role}
                 />
@@ -947,7 +876,18 @@ function ClaimProfile({user, notify}) {
  // MY TRAINING DASHBOARD
  // ======================================================
 
-function Training({member, memberId, claims}) {
+function Training({member, memberId}) {
+  const [claims, setClaims] = useState([]);
+  const [claimsReady, setClaimsReady] = useState(false);
+  const [claimsError, setClaimsError] = useState('');
+  useEffect(() => {
+    if (!db || !memberId) return;
+    setClaimsReady(false); setClaimsError('');
+    return onSnapshot(query(collection(db, 'participationClaims'), where('memberId', '==', memberId)), snapshot => {
+      setClaims(snapshot.docs.map(item => ({id: item.id, ...item.data()})));
+      setClaimsReady(true); setClaimsError('');
+    }, error => {setClaimsReady(false); setClaimsError(error.message || 'Unable to load participation records.');});
+  }, [memberId]);
   const currentLevel = Number(member?.certificationLevel || 0);
   const nextLevel = currentLevel < 4 ? currentLevel + 1 : null;
   const categories = ['Prerequisites', 'Equipment', 'Training', 'Participation', 'Optional'];
@@ -1000,6 +940,7 @@ function Training({member, memberId, claims}) {
       <p>Review certification requirements, monitor your progress, and submit completed activities for verification.</p>
       <TrainingProgress memberId={memberId} currentLevel={currentLevel} />
       {netError && <p role="alert">Net attendance: {netError}</p>}
+      {claimsError && <p role="alert">Participation records: {claimsError}</p>}
       {requirementError && <p role="alert">Requirement requests: {requirementError}</p>}
       <h2>Certification Requirements</h2>
       <div className="pact-training-grid">
@@ -1085,7 +1026,7 @@ function Training({member, memberId, claims}) {
           <TrainingVerification memberId={memberId} currentLevel={currentLevel} />
         </div>
         <div className="pact-training-request-column">
-          <Participation memberId={memberId} user={auth?.currentUser} claims={claims} inline />
+          <Participation memberId={memberId} user={auth?.currentUser} claims={claims} claimsReady={claimsReady} inline />
         </div>
       </div>
       
@@ -1134,6 +1075,7 @@ function Participation({
   memberId,
   user,
   claims,
+  claimsReady = true,
   notify = () => {},
   inline = false,
 }) {
@@ -1168,6 +1110,7 @@ function Participation({
     );
 
   const canSubmit =
+    claimsReady &&
     !busy &&
     Boolean(memberId) &&
     Boolean(user) &&
@@ -1412,7 +1355,7 @@ function Participation({
         Pending Participation Verification
       </h3>
 
-      {pendingClaims.length === 0 ? (
+      {!claimsReady ? <p>Participation records are not yet available.</p> : pendingClaims.length === 0 ? (
         <p>
           No participation requests awaiting verification.
         </p>
@@ -1454,7 +1397,18 @@ function Participation({
  // LEADERSHIP DASHBOARD
  // ======================================================
 
-function Leadership({approvals, notify, role}) {
+function Leadership({notify, role}) {
+  const [approvals, setApprovals] = useState([]);
+  const [approvalsReady, setApprovalsReady] = useState(false);
+  const [approvalsError, setApprovalsError] = useState('');
+  useEffect(() => {
+    if (!db || !['admin','leader'].includes(role)) return;
+    setApprovalsReady(false); setApprovalsError('');
+    return onSnapshot(query(collection(db, 'participationClaims'), where('status', '==', 'pending')), snapshot => {
+      setApprovals(snapshot.docs.map(item => ({id: item.id, ...item.data()})));
+      setApprovalsReady(true); setApprovalsError('');
+    }, error => {setApprovalsReady(false); setApprovalsError(error.message || 'Unable to load attendance requests.');});
+  }, [role]);
   const [locationMemberId, setLocationMemberId] = useState('');
   const [newMemberFormTarget, setNewMemberFormTarget] = useState(null);
   function openLocationEditor(memberId) {
@@ -1531,10 +1485,10 @@ function Leadership({approvals, notify, role}) {
       <div className={styles.panel}>
         <div className="pact-approval-heading">
   <h2>Pending Attendance Requests</h2>
-  <span className="pact-approval-count" aria-label={`${approvals.length} pending requests`}>{approvals.length}</span>
+  <span className="pact-approval-count" aria-label={approvalsReady ? `${approvals.length} pending requests` : "Pending requests unavailable"}>{approvalsReady ? approvals.length : "—"}</span>
 </div>
 
-        {approvals.length === 0 ? (
+        {approvalsError ? <p role="alert">{approvalsError}</p> : !approvalsReady ? <p>Loading attendance requests…</p> : approvals.length === 0 ? (
           <p>
             No pending requests.
           </p>
@@ -1608,7 +1562,7 @@ function NetControl({notify}) {
         <button type="button" className={`button button--${mode === 'net' ? 'primary' : 'secondary'}`} onClick={() => setMode('net')}>Weekly Training Net</button>
         <button type="button" className={`button button--${mode === 'group' ? 'primary' : 'secondary'}`} onClick={() => setMode('group')}>Events, Meetings, &amp; Exercises</button>
       </div>
-      <div hidden={mode !== 'net'}><NetAttendanceManager notify={notify} /></div>
+      <div hidden={mode !== 'net'}><NetAttendanceManager notify={notify} active={mode === 'net'} /></div>
       <div hidden={mode !== 'group'}>{mode === 'group' && <GroupAttendanceManager notify={notify} />}</div>
     </section>
   );

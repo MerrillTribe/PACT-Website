@@ -1,9 +1,9 @@
+import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import React, {useEffect, useMemo, useState} from 'react';
 import {
   addDoc,
   collection,
   doc,
-  onSnapshot,
   query,
   serverTimestamp,
   updateDoc,

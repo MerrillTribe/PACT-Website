@@ -1,8 +1,8 @@
+import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import React, {useEffect, useMemo, useState} from 'react';
 import {
   collection,
   doc,
-  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
@@ -35,7 +35,7 @@ const panel = {
 };
 const field = {display: 'block', width: '100%', padding: '0.55rem'};
 
-export default function NetAttendanceManager({notify}) {
+export default function NetAttendanceManager({notify, active = true}) {
   const [date, setDate] = useState(todayLocal);
   const [rawCalls, setRawCalls] = useState('');
   const [netControlCall, setNetControlCall] = useState('');
@@ -51,6 +51,8 @@ export default function NetAttendanceManager({notify}) {
   // Only the non-private members collection is loaded. Contact information
   // in memberPrivate is never fetched or displayed by this component.
   useEffect(() => {
+    if (!active) { setRosterLoading(true); return; }
+    setRosterLoading(true);
     if (!db) {
       setRosterError('Firebase is unavailable.');
       setRosterLoading(false);
@@ -68,9 +70,10 @@ export default function NetAttendanceManager({notify}) {
         setRosterLoading(false);
       },
     );
-  }, []);
+  }, [active]);
 
   useEffect(() => {
+    if (!active) { setEntriesLoading(true); return; }
     if (!db || !date) return undefined;
     setEntriesLoading(true);
     setEntriesError('');
@@ -86,7 +89,7 @@ export default function NetAttendanceManager({notify}) {
         setEntriesLoading(false);
       },
     );
-  }, [date]);
+  }, [date, active]);
 
   const calls = useMemo(() => parseCalls(rawCalls), [rawCalls]);
   const chosenController = normalize(netControlCall);

@@ -1,6 +1,7 @@
+import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import {districtName, districtNumber, DISTRICT_NAMES, NEIGHBORHOODS} from '../lib/pactDistricts';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {collection, doc, onSnapshot, serverTimestamp, setDoc} from 'firebase/firestore';
+import {collection, doc, serverTimestamp, setDoc} from 'firebase/firestore';
 import {auth, db} from '../lib/pactFirebase';
 import 'leaflet/dist/leaflet.css';
 

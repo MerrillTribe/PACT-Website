@@ -1,5 +1,6 @@
+import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import React, {useEffect, useMemo, useState} from 'react';
-import {collection, onSnapshot, query, where} from 'firebase/firestore';
+import {collection, query, where} from 'firebase/firestore';
 import {db} from '../lib/pactFirebase';
 
 const normalize = value => String(value ?? '').trim();
