@@ -1,3 +1,4 @@
+import PermissionsAdministration from '../components/PermissionsAdministration';
 import PersonalReadiness from '../components/PersonalReadiness';
 import MemberCapabilities from '../components/MemberCapabilities';
 
@@ -1588,6 +1589,7 @@ function Leadership({approvals, notify, role}) {
       </div>
 
       <LeaderboardPublisher role={role} />
+      <PermissionsAdministration role={role}/>
     {role === "admin" && <div ref={setNewMemberFormTarget}/> }
     </section>
   );

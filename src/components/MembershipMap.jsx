@@ -26,6 +26,11 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
   const isAdmin = role === 'admin';
   const [people, setPeople] = useState({});
   const [locations, setLocations] = useState({});
+  const [contacts, setContacts] = useState({});
+  const [ready, setReady] = useState({people:false, locations:false, contacts:false});
+  const [readErrors, setReadErrors] = useState({});
+  const dataReady = ready.people && ready.locations && ready.contacts;
+  const canView = role === 'admin' || role === 'leader';
   const [district, setDistrict] = useState('all');
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
@@ -51,19 +56,20 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
   }, [selectedMemberId, isAdmin]);
 
   useEffect(() => {
-    if (!db) return;
-    const unsubPeople = onSnapshot(collection(db, 'members'), snapshot => {
-      const items = {};
-      snapshot.forEach(s => { items[s.id] = s.data(); });
-      setPeople(items);
-    }, e => setError(`Roster: ${e.message}`));
-    const unsubLocations = onSnapshot(collection(db, 'memberLocations'), snapshot => {
-      const items = {};
-      snapshot.forEach(s => { items[s.id] = s.data(); });
-      setLocations(items);
-    }, e => setError(`Locations: ${e.message}`));
-    return () => { unsubPeople(); unsubLocations(); };
-  }, []);
+    if (!db || !canView) return;
+    setReady({people:false, locations:false, contacts:false});
+    setReadErrors({});
+    const watch = (name, key, setter) => onSnapshot(collection(db, name), snapshot => {
+      setter(Object.fromEntries(snapshot.docs.map(d => [d.id, d.data()])));
+      setReady(old => ({...old, [key]:true}));
+      setReadErrors(old => ({...old, [key]:''}));
+    }, e => {
+      setReady(old => ({...old, [key]:false}));
+      setReadErrors(old => ({...old, [key]:`${name}: ${e.message}`}));
+    });
+    const stops = [watch('members','people',setPeople), watch('memberLocations','locations',setLocations), watch('memberPrivate','contacts',setContacts)];
+    return () => stops.forEach(stop => stop());
+  }, [canView]);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -94,12 +100,13 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
   }, []);
 
   const sortedIds = useMemo(() => Object.keys(people).sort(sortId), [people]);
-  const locationCount = Object.keys(locations).length;
-  const mappedCount = Object.values(locations).filter(l =>
-    typeof l.lat === 'number' && Number.isFinite(l.lat) &&
-    typeof l.lng === 'number' && Number.isFinite(l.lng)
-  ).length;
-  const awaitingPins = locationCount - mappedCount;
+  const hasPin = id => Number.isFinite(locations[id]?.lat) && Number.isFinite(locations[id]?.lng);
+  const savedAddress = id => locations[id]?.address?.trim() || contacts[id]?.address?.trim() || '';
+  const savedCity = id => locations[id]?.city?.trim() || contacts[id]?.city?.trim() || '';
+  const mappedCount = sortedIds.filter(hasPin).length;
+  const pendingIds = sortedIds.filter(id => !hasPin(id));
+  const awaitingPins = pendingIds.filter(id => savedAddress(id)).length;
+  const noAddress = pendingIds.length - awaitingPins;
   const visible = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return Object.entries(locations).filter(([id, loc]) => {
@@ -131,10 +138,10 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
   }, [visible, people, editing, mapReady]);
 
   useEffect(() => {
-    if (!editing || !selectedMemberId) return;
+    if (!editing || !selectedMemberId || !dataReady) return;
     const loc = locations[selectedMemberId];
-    setAddress(loc?.address || '');
-    setCity(loc?.city || 'Provo');
+    setAddress(savedAddress(selectedMemberId));
+    setCity(savedCity(selectedMemberId) || 'Provo');
     setLocationType(loc?.locationType || 'home');
     setPicked(loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng)
       ? {lat: loc.lat, lng: loc.lng} : IDLE_COORDS);
@@ -143,7 +150,7 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
     if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) {
       mapRef.current?.setView([loc.lat, loc.lng], 17);
     }
-  }, [selectedMemberId, editing]);
+  }, [selectedMemberId, editing, dataReady]);
 
   useEffect(() => {
     const L = leafletRef.current;
@@ -157,7 +164,7 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
     }
   }, [picked, editing, mapReady]);
 
-  const canSave = isAdmin && editing && selectedMemberId && people[selectedMemberId] &&
+  const canSave = dataReady && isAdmin && editing && selectedMemberId && people[selectedMemberId] &&
     address.trim() && city.trim() && Number.isFinite(picked.lat) && Number.isFinite(picked.lng) &&
     picked.lat >= 36.9 && picked.lat <= 42.1 && picked.lng >= -114.1 && picked.lng <= -109.0;
 
@@ -183,11 +190,19 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
       <h2>Membership Map</h2>
       
       <div role="status" style={{padding: '0.8rem 1rem', border: '1px solid var(--ifm-color-emphasis-300)', borderRadius: 8, marginBottom: 12}}>
-        <strong>{locationCount} saved addresses · {mappedCount} pins placed · {awaitingPins} awaiting pin placement</strong>
-        {locationCount > 0 && mappedCount === 0 && <p style={{margin: '0.5rem 0 0'}}>
-          The map is working with address-only records, but has no coordinates to plot yet. As an administrator, select a member below, locate their property, click the map, and save the pin. Repeat for each address.
-        </p>}
+        {!dataReady ? <strong>{Object.values(readErrors).some(Boolean) ? 'Location statistics unavailable' : 'Loading membership locations…'}</strong> : <>
+          <strong>{sortedIds.length} members · {mappedCount} pins placed · {pendingIds.length} unconfirmed</strong>
+          <div>{awaitingPins} awaiting pin placement · {noAddress} without a saved address</div>
+        </>}
       </div>
+      {Object.entries(readErrors).filter(([,value]) => value).map(([key,value]) => <p key={key} role="alert" style={{color:'var(--ifm-color-danger)'}}>{value}</p>)}
+      {dataReady && pendingIds.length > 0 && <details style={{marginBottom:12, border:'1px solid var(--ifm-color-emphasis-300)',borderRadius:8,padding:'0.75rem'}}>
+        <summary style={{cursor:'pointer',fontWeight:600}}>Members needing location confirmation ({pendingIds.length})</summary>
+        {pendingIds.map(id => <div key={id} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,padding:'0.6rem 0',borderBottom:'1px solid var(--ifm-color-emphasis-200)'}}>
+          <div><strong>{people[id]?.name || id}</strong> · {id}<div><small>{savedAddress(id) ? 'Address recorded — awaiting pin' : 'No address recorded'}</small></div></div>
+          {isAdmin && <button type="button" disabled={saving} className="button button--secondary button--sm" onClick={() => {onSelectedChange(id);setEditing(true);}}>Set Location</button>}
+        </div>)}
+      </details>}
       {error && <p role="alert" style={{color: 'var(--ifm-color-danger)'}}>{error}</p>}
       {message && <p role="status">{message}</p>}
       <div style={{display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12}}>
@@ -213,11 +228,11 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
           <label>Member
             <select value={selectedMemberId} onChange={e => {onSelectedChange(e.target.value); setEditing(true);}} style={{width: '100%'}}>
               <option value="">Select member</option>
-              {sortedIds.map(id => <option key={id} value={id}>{people[id]?.name || id} — {people[id]?.callSign || 'No call sign'} ({id})</option>)}
+              {sortedIds.map(id => <option key={id} value={id}>{people[id]?.name || id} — {people[id]?.callSign || 'No call sign'} ({id}){dataReady && !hasPin(id) ? " — Unconfirmed" : ""}</option>)}
             </select>
           </label>
           {selectedMemberId && !editing && <button type="button" onClick={() => setEditing(true)} style={{marginTop: 10}}>Edit location</button>}
-          {editing && selectedMemberId && <form onSubmit={save} style={{display: 'grid', gap: 12, marginTop: 14}}>
+          {dataReady && editing && selectedMemberId && <form onSubmit={save} style={{display: 'grid', gap: 12, marginTop: 14}}>
             <label>Street address
               <input required maxLength={200} value={address} onChange={e => setAddress(e.target.value)} style={{width: '100%'}} />
             </label>
