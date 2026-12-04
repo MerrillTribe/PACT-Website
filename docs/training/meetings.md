@@ -149,7 +149,19 @@ We look forward to seeing you at our next Interface Meeting.
           </td>
           <td>TBD</td>
           <td className="pact-interface-calendar-column">
-            <span className="pact-interface-calendar-unavailable">—</span>
+            <a
+              className="pact-interface-calendar-link"
+              href={useBaseUrl('/calendar/pact-interface-february-2027.ics')}
+              download
+              aria-label="Add February 10, 2027 Interface Meeting to calendar"
+            >
+              <CalendarPlus
+                size={17}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Add</span>
+            </a>
           </td>
         </tr>
 
@@ -166,7 +178,19 @@ We look forward to seeing you at our next Interface Meeting.
           </td>
           <td>TBD</td>
           <td className="pact-interface-calendar-column">
-            <span className="pact-interface-calendar-unavailable">—</span>
+            <a
+              className="pact-interface-calendar-link"
+              href={useBaseUrl('/calendar/pact-interface-may-2027.ics')}
+              download
+              aria-label="Add May 12, 2027 Interface Meeting to calendar"
+            >
+              <CalendarPlus
+                size={17}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Add</span>
+            </a>
           </td>
         </tr>
 
@@ -183,7 +207,19 @@ We look forward to seeing you at our next Interface Meeting.
           </td>
           <td>TBD</td>
           <td className="pact-interface-calendar-column">
-            <span className="pact-interface-calendar-unavailable">—</span>
+            <a
+              className="pact-interface-calendar-link"
+              href={useBaseUrl('/calendar/pact-interface-august-2027.ics')}
+              download
+              aria-label="Add August 11, 2027 Interface Meeting to calendar"
+            >
+              <CalendarPlus
+                size={17}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Add</span>
+            </a>
           </td>
         </tr>
 
@@ -200,7 +236,19 @@ We look forward to seeing you at our next Interface Meeting.
           </td>
           <td>TBD</td>
           <td className="pact-interface-calendar-column">
-            <span className="pact-interface-calendar-unavailable">—</span>
+            <a
+              className="pact-interface-calendar-link"
+              href={useBaseUrl('/calendar/pact-interface-november-2027.ics')}
+              download
+              aria-label="Add November 10, 2027 Interface Meeting to calendar"
+            >
+              <CalendarPlus
+                size={17}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Add</span>
+            </a>
           </td>
         </tr>
 
@@ -211,6 +259,8 @@ We look forward to seeing you at our next Interface Meeting.
   </div>
 
 </div>
+
+---
 
 ## 2026 Interface Meeting Schedule
 
@@ -299,7 +349,7 @@ We look forward to seeing you at our next Interface Meeting.
         </tr>
 
         <tr>
-          <td>August 11</td>
+          <td>August 18</td>
           <td>
             <a
               href="https://www.google.com/maps/search/?api=1&query=522%20E%203900%20N%2C%20Provo%2C%20UT"
@@ -315,7 +365,7 @@ We look forward to seeing you at our next Interface Meeting.
               className="pact-interface-calendar-link"
               href={useBaseUrl('/calendar/pact-interface-august-2026.ics')}
               download
-              aria-label="Add August 11, 2026 Interface Meeting to calendar"
+              aria-label="Add August 18, 2026 Interface Meeting to calendar"
             >
               <CalendarPlus
                 size={17}
@@ -363,5 +413,3 @@ We look forward to seeing you at our next Interface Meeting.
   </div>
 
 </div>
-
-
