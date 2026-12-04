@@ -734,3 +734,69 @@ PACT’s certification program closely aligns with UCARES certification requirem
   </div>
 
 </div>
+
+---
+
+## Additional Training
+
+PACT encourages its members to pursue the **Auxiliary Communicator (AUXC) qualification** as an opportunity to further their preparation to serve.
+
+[**Auxiliary Communications (AUXCOMM) training**](https://www.cisa.gov/sites/default/files/2024-08/24_0826_necp_spotlight_AUXCOMM_training_final_508C.pdf) complements PACT’s certification program by developing additional knowledge and skills in emergency communications, interoperability, incident management, and coordination with public safety agencies.
+
+Although the AUXC qualification is separate from PACT’s certification program, it provides a valuable opportunity for members to advance their capabilities and preparedness to support emergency communications operations.
+
+
+<div className="pact-join-faq pact-auxc-faq">
+
+<details id="obtaining-auxc-qualification">
+<summary>Obtaining the AUXC Qualification</summary>
+<div className="pact-join-faq-answer">
+
+PACT members interested in pursuing Auxiliary Communicator (AUXC) qualification are encouraged to follow the general qualification process outlined below in coordination with Provo City Emergency Management and the appropriate state authorities.
+
+1. **Coordinate with PACT Leadership**
+
+   Express your interest in pursuing AUXC qualification to PACT Leadership to discuss agency affiliation, sponsorship, and applicable qualification requirements in Utah.
+
+2. **Meet the Prerequisites**
+
+   Maintain a valid amateur radio license, gain experience in emergency communications, and complete the following FEMA Independent Study courses:
+
+   - [IS-100.c](https://training.fema.gov/is/courseoverview.aspx?code=IS-100.c) — Introduction to the Incident Command System
+   - [IS-200.c](https://training.fema.gov/is/courseoverview.aspx?code=IS-200.c) — Basic Incident Command System for Initial Response
+   - [IS-700.b](https://training.fema.gov/is/courseoverview.aspx?code=IS-700.b) — Introduction to the National Incident Management System
+   - [IS-800.d](https://training.fema.gov/is/courseoverview.aspx?code=IS-800.d) — Introduction to the National Response Framework
+
+3. **Complete the AUXCOMM Course**
+
+   Successfully complete a DHS-approved Auxiliary Communications (AUXCOMM) course.
+
+   Members are encouraged to monitor training opportunities through the [Utah Division of Emergency Management](https://dem.utah.gov/training/) and the [Utah Communications Authority](https://www.uca911.org/Interoperability-Division).
+
+4. **Initiate a Position Task Book (PTB)**
+
+   Coordinate with the appropriate Authority Having Jurisdiction (AHJ) and Utah's Statewide Interoperability Coordinator (SWIC) to determine the requirements for formally initiating an AUXC Position Task Book.
+
+5. **Complete the Position Task Book**
+
+   Demonstrate the required competencies through approved training, exercises, and incident operations under the supervision of authorized evaluators.
+
+6. **Obtain AUXC Qualification**
+
+   Complete the final evaluation and submit the required documentation in accordance with the applicable qualification and recognition procedures in Utah.
+
+7. **Maintain Qualification**
+
+   Maintain operational proficiency through continued training, exercises, and participation in emergency communications operations, and satisfy applicable requalification requirements.
+
+:::note
+
+AUXC qualification is administered separately from PACT's certification program. Members should confirm applicable state and agency requirements before initiating the qualification process.
+
+:::
+
+</div>
+</details>
+
+</div>
+

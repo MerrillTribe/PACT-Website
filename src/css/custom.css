@@ -13869,3 +13869,154 @@ body:has(.pact-homepage)
   color: #14283c !important;
   stroke: currentColor !important;
 }
+
+/* ==================================================
+   AUXC Qualification Dropdown
+   ================================================== */
+
+/* Remove Docusaurus-generated spacing and borders */
+.pact-auxc-faq details > div,
+.pact-auxc-faq details [class*="collapsibleContent"] {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Remove duplicate decorative elements */
+.pact-auxc-faq details::before,
+.pact-auxc-faq details::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* Retain a single divider below the expanded heading */
+.pact-auxc-faq details > summary {
+  border-bottom: none !important;
+  box-shadow: none !important;
+}
+
+.pact-auxc-faq details[open] > summary {
+  border-bottom: 1px solid var(--pact-doc-border, #e5eaf0) !important;
+}
+
+/* Normalize answer spacing */
+.pact-auxc-faq .pact-join-faq-answer {
+  margin: 0 !important;
+  padding: 1rem 1.25rem !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.pact-auxc-faq .pact-join-faq-answer > :first-child {
+  margin-top: 0 !important;
+}
+
+.pact-auxc-faq .pact-join-faq-answer > :last-child {
+  margin-bottom: 0 !important;
+}
+
+
+/* ==================================================
+   PACT MOBILE NAVBAR — SEARCH & MEMBER SIGN IN
+   ================================================== */
+
+@media (max-width: 996px) {
+
+  /* Maintain a single-row navigation layout */
+  .navbar .navbar__inner {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+
+  /* Left-side navigation */
+  .navbar .navbar__items:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+  }
+
+  /* Right-side navigation */
+  .navbar .navbar__items--right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex: 0 0 auto;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  /* Reduce unnecessary spacing after the logo */
+  .navbar .navbar__brand {
+    margin-right: 0.5rem !important;
+  }
+
+  /* Compact Member Sign In button */
+  .navbar .navbar__link.pact-member-signin {
+    padding: 7px 10px !important;
+    margin: 0 !important;
+    font-size: 0.8rem !important;
+    flex-shrink: 0;
+    white-space: nowrap;
+    order: 0;
+  }
+
+  /* Keep search in the normal navbar layout */
+  .navbar .navbar__search,
+  .navbar__items--right > :has(.navbar__search) {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex: 0 0 auto;
+    order: 1;
+  }
+
+  /* Compact search input when not active */
+  .navbar .navbar__search-input:not(:focus) {
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 38px;
+    padding: 0 !important;
+    background-position: center;
+    border-radius: 8px;
+  }
+
+  .navbar .navbar__search-input:not(:focus)::placeholder {
+    color: transparent;
+  }
+
+  /* Allow search to expand when selected */
+  .navbar .navbar__search-input:focus {
+    width: min(65vw, 260px) !important;
+  }
+
+  /* Hide keyboard shortcut hints on mobile */
+  .navbar .navbar__search [class*="searchHint"] {
+    display: none !important;
+  }
+
+  /* Remove unnecessary theme toggle spacing */
+  .navbar__items--right > [class*="colorModeToggle"] {
+    margin-left: 0 !important;
+  }
+}
+
+/* Extra-small mobile screens */
+@media (max-width: 380px) {
+
+  .navbar .navbar__link.pact-member-signin {
+    font-size: 0.75rem !important;
+    padding: 7px 8px !important;
+  }
+
+  .navbar .navbar__items--right {
+    gap: 6px;
+  }
+
+  .navbar .navbar__brand {
+    margin-right: 0 !important;
+  }
+}
