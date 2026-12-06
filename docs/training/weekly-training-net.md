@@ -108,8 +108,6 @@ While attendance is not required, regular participation is strongly encouraged.
 
 The weekly training net is conducted in two phases. Members should remain on the assigned frequency until Net Control directs them to switch.
 
-
-
 <div className="pact-net-format">
 
   <div className="pact-net-format-step">
@@ -151,6 +149,37 @@ The weekly training net is conducted in two phases. Members should remain on the
     </div>
 
   </div>
+
+</div>
+
+<div className="pact-net-accordion">
+
+  <details className="pact-net-details">
+
+    <summary>Why Check-Ins Use Simplex</summary>
+
+    <div className="pact-net-details-content">
+
+      <p>
+        PACT emergency operations primarily rely on
+        <strong> simplex communications</strong> between operators
+        and Net Control. Conducting weekly check-ins on simplex
+        gives members regular practice using the same operating
+        method that may be required during an activation.
+      </p>
+
+      <p>
+        Because Provo covers a large geographic area, it is normal
+        for some stations to hear Net Control but not every other
+        station—or vice versa. After check-ins are complete, the
+        net transitions to the <strong>Provo City repeater</strong>,
+        allowing everyone to hear announcements, traffic, and
+        the weekly training topic more reliably.
+      </p>
+
+    </div>
+
+  </details>
 
 </div>
 
@@ -229,31 +258,33 @@ If you miss your district's check-in, wait until Net Control calls for late or m
 
 ## Operating Tips
 
-The following guidance explains common situations members may encounter during the training net.
+The following guidance explains common situations members may encounter during training nets and emergency communications operations.
 
 <div className="pact-net-accordion">
 
   <details className="pact-net-details">
 
-    <summary>Why Check-Ins Use Simplex</summary>
+    <summary>Pausing Before Speaking On A Repeater</summary>
 
     <div className="pact-net-details-content">
 
       <p>
-        PACT emergency operations primarily rely on
-        <strong> simplex communications</strong> between operators
-        and Net Control. Conducting weekly check-ins on simplex
-        gives members regular practice using the same operating
-        method that may be required during an activation.
+        When transmitting through a repeater, press and hold the
+        push-to-talk (PTT) button and pause for approximately one
+        second before speaking.
       </p>
 
       <p>
-        Because Provo covers a large geographic area, it is normal
-        for some stations to hear Net Control but not every other
-        station—or vice versa. After check-ins are complete, the
-        net transitions to the <strong>Provo City repeater</strong>,
-        allowing everyone to hear announcements, traffic, and
-        the weekly training topic more reliably.
+        This brief pause allows the repeater to activate and
+        receiving radios to open their squelch, reducing the
+        likelihood that the beginning of your transmission will
+        be cut off.
+      </p>
+
+      <p>
+        After speaking, briefly pause before releasing the
+        push-to-talk button to ensure the end of your
+        transmission is not cut off.
       </p>
 
     </div>
@@ -293,6 +324,207 @@ The following guidance explains common situations members may encounter during t
       <p>
         Brief pauses before transmitting help reduce doubles,
         especially during simplex check-ins.
+      </p>
+
+    </div>
+
+  </details>
+
+  <details className="pact-net-details">
+
+    <summary>Leaving Space Between Transmissions</summary>
+
+    <div className="pact-net-details-content">
+
+      <p>
+        Allow a brief pause between transmissions rather than
+        immediately keying your radio after another station
+        finishes speaking.
+      </p>
+
+      <p>
+        These pauses provide opportunities for stations with
+        priority or emergency traffic to contact Net Control
+        and help reduce the likelihood of doubles.
+      </p>
+
+      <p>
+        When operating through a repeater, these pauses also
+        allow the repeater's timeout timer to reset, depending
+        on its configuration.
+      </p>
+
+    </div>
+
+  </details>
+
+  <details className="pact-net-details">
+
+    <summary>Maintaining Clear Transmissions</summary>
+
+    <div className="pact-net-details-content">
+
+      <p>
+        Clear and understandable transmissions are essential
+        to effective emergency communications.
+      </p>
+
+      <ul>
+        <li>Speak clearly and at a moderate pace.</li>
+        <li>Maintain an appropriate distance from the microphone.</li>
+        <li>Speak at a normal conversational volume.</li>
+        <li>Minimize background noise whenever possible.</li>
+        <li>Use standard phonetics when communicating call signs or spelling words.</li>
+      </ul>
+
+      <p>
+        If another station reports difficulty understanding your
+        transmissions, adjust your microphone position or operating
+        location as appropriate.
+      </p>
+
+    </div>
+
+  </details>
+
+  <details className="pact-net-details">
+
+    <summary>When Net Control Cannot Hear You</summary>
+
+    <div className="pact-net-details-content">
+
+      <p>
+        Being able to hear Net Control does not necessarily mean
+        Net Control can hear your station. Differences in antenna
+        systems, transmitter power, terrain, and operating locations
+        can affect communication in either direction.
+      </p>
+
+      <p>If Net Control does not acknowledge your check-in:</p>
+
+      <ul>
+        <li>Verify that your radio is configured correctly.</li>
+        <li>Ensure your antenna is properly connected and positioned.</li>
+        <li>Consider moving to a more favorable operating location.</li>
+        <li>Increase your transmit power if necessary and appropriate.</li>
+        <li>Attempt to check in when Net Control calls for missed stations.</li>
+      </ul>
+
+      <p>
+        If you are unable to check in on simplex, another
+        opportunity will be provided after the net transitions
+        to the Provo City repeater.
+      </p>
+
+    </div>
+
+  </details>
+
+  <details className="pact-net-details">
+
+    <summary>Using a Relay Station</summary>
+
+    <div className="pact-net-details-content">
+
+      <p>
+        A <strong>relay station</strong> passes communications
+        between stations that are unable to communicate directly
+        with one another.
+      </p>
+
+      <p>
+        If you hear a station attempting to contact Net Control
+        without acknowledgment, you may offer to relay the
+        station's transmission when recognized by Net Control.
+      </p>
+
+      <blockquote>
+        "Net Control, this is November-Seven-Bravo-Yankee-Uniform
+        with a relay."
+      </blockquote>
+
+      <p>
+        When relaying information, communicate the original
+        message accurately without adding, omitting, or
+        interpreting information.
+      </p>
+
+      <p>
+        Relay stations can be particularly valuable during
+        emergency operations when terrain, infrastructure
+        failures, or equipment limitations prevent direct
+        communications.
+      </p>
+
+    </div>
+
+  </details>
+
+  <details className="pact-net-details">
+
+    <summary>Keeping Transmissions Brief</summary>
+
+    <div className="pact-net-details-content">
+
+      <p>
+        Radio frequencies are shared communication resources.
+        Keeping transmissions concise allows more stations to
+        communicate and helps Net Control maintain an efficient net.
+      </p>
+
+      <ul>
+        <li>Organize your thoughts before transmitting.</li>
+        <li>Communicate relevant information clearly and concisely.</li>
+        <li>Avoid unnecessary repetition.</li>
+        <li>Use plain language and established communication procedures.</li>
+        <li>Save unrelated conversations until after the net has concluded.</li>
+      </ul>
+
+      <p>
+        Practicing concise communications during training nets
+        helps prepare members for emergency operations when
+        frequency utilization may be significantly higher.
+      </p>
+
+    </div>
+
+  </details>
+
+  <details className="pact-net-details">
+
+    <summary>Priority and Emergency Traffic</summary>
+
+    <div className="pact-net-details-content">
+
+      <p>
+        Priority and emergency traffic take precedence over
+        routine net activities.
+      </p>
+
+      <p>
+        PACT uses the proword <strong>BREAK</strong> to indicate
+        priority or emergency traffic that requires interruption
+        of normal net operations.
+      </p>
+
+      <p>
+        When practical, wait for a pause between transmissions,
+        announce BREAK, identify your station, and wait for
+        acknowledgment from Net Control. If an immediate threat
+        to life or safety exists, do not unnecessarily delay
+        communicating critical information.
+      </p>
+
+      <p>
+        When priority or emergency traffic is announced, other
+        stations should refrain from transmitting unless
+        directed by Net Control or necessary to address the
+        emergency.
+      </p>
+
+      <p>
+        The word BREAK should not be used for routine check-ins,
+        announcements, or non-urgent traffic.
       </p>
 
     </div>

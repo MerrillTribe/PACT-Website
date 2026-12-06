@@ -5094,15 +5094,13 @@ html[data-theme='dark'] .current-announcements .announcement-divider {
    ----------------------------------------- */
 
 .radio-service-card {
-  margin: 1.25rem 0;
-  padding: 1.25rem;
-  background: var(--ifm-card-background-color);
-  border: 1px solid var(--ifm-color-emphasis-200);
+  margin: 0 0 1.25rem;
+  padding: 1.35rem;
+  border: 1px solid var(--pact-featured-card-border);
   border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.035);
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+  background: var(--ifm-background-surface-color);
+  box-shadow: var(--pact-featured-card-shadow);
+  min-width: 0;
 }
 
 .radio-service-card:hover {
@@ -6661,10 +6659,10 @@ html[data-theme='dark'] .current-announcements .announcement-divider {
   z-index: 1;
   min-width: 0;
   padding: 1.1rem;
-  border: 1px solid var(--ifm-color-emphasis-300);
+  border: 1px solid var(--pact-featured-card-border);
   border-radius: 9px;
   background: var(--ifm-color-emphasis-100);
-  box-shadow: none;
+  box-shadow: var(--pact-featured-card-shadow);
 }
 .radio-mesh-subcard__heading { display: flex; align-items: center; gap: .8rem; margin-bottom: .85rem; }
 .radio-mesh-subcard__logo { display: block; flex: 0 0 44px; width: 44px; height: 44px; object-fit: contain; }
@@ -6682,9 +6680,10 @@ html[data-theme='dark'] .current-announcements .announcement-divider {
 .radio-nifog-card {
   margin: 1rem 0 2rem;
   padding: 1.3rem;
-  border: 1px solid var(--ifm-color-emphasis-300);
+  border: 1px solid var(--pact-featured-card-border);
   border-radius: 12px;
   background: var(--ifm-background-surface-color);
+  box-shadow: var(--pact-featured-card-shadow);
 }
 .radio-nifog-card__heading { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
 .radio-nifog-card__heading h3 { margin: 0; font-size: 1.16rem; }
@@ -14018,5 +14017,204 @@ body:has(.pact-homepage)
 
   .navbar .navbar__brand {
     margin-right: 0 !important;
+  }
+}
+
+/* ==================================================
+   Weekly Training Net Dropdowns
+   ================================================== */
+
+/* Remove Docusaurus-generated spacing and borders */
+.pact-net-details > div,
+.pact-net-details [class*="collapsibleContent"],
+.pact-net-script > div,
+.pact-net-script [class*="collapsibleContent"] {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Remove duplicate decorative elements */
+.pact-net-details::before,
+.pact-net-details::after,
+.pact-net-script::before,
+.pact-net-script::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* Remove duplicate borders below dropdown headings */
+.pact-net-details > summary,
+.pact-net-script > summary {
+  border-bottom: none !important;
+  box-shadow: none !important;
+}
+
+/* Retain a single divider below expanded headings */
+.pact-net-details[open] > summary,
+.pact-net-script[open] > summary {
+  border-bottom: 1px solid var(--pact-doc-border, #e5eaf0) !important;
+}
+
+/* Normalize expanded content spacing */
+.pact-net-details .pact-net-details-content,
+.pact-net-script .pact-net-script-content {
+  margin: 0 !important;
+  padding: 1rem 1.25rem !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Remove unnecessary spacing above content */
+.pact-net-details-content > :first-child,
+.pact-net-script-content > :first-child {
+  margin-top: 0 !important;
+}
+
+/* Remove unnecessary spacing below content */
+.pact-net-details-content > :last-child,
+.pact-net-script-content > :last-child {
+  margin-bottom: 0 !important;
+}
+
+/* ==================================================
+   PACT — Featured Card Borders & Shadows
+   ================================================== */
+
+/* Light mode */
+:root {
+  --pact-featured-card-border: #b8c4d1;
+  --pact-featured-card-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.08),
+    0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+/* Dark mode */
+[data-theme='dark'] {
+  --pact-featured-card-border: #465363;
+  --pact-featured-card-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.25),
+    0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+/* Shared card borders and shadows */
+.pact-net-schedule,
+.pact-interface-next,
+.pact-event-card,
+.pact-set-next,
+.pact-events-overview-card,
+.pact-repeater-panel,
+.pact-band-item {
+  border-color: var(--pact-featured-card-border) !important;
+  box-shadow: var(--pact-featured-card-shadow) !important;
+}
+
+/* ==================================================
+   PACT — Training Exercise Cards
+   ================================================== */
+
+.pact-set-next {
+  margin: 1.5rem 0;
+  border: 1px solid var(--pact-featured-card-border, #b8c4d1);
+  border-radius: 12px;
+  background: var(--ifm-background-surface-color);
+  box-shadow: var(--pact-featured-card-shadow);
+  overflow: hidden;
+}
+
+/* Navy header */
+.pact-set-next-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 1rem;
+  min-height: 0;
+  height: auto;
+  background: #123649;
+  color: #ffffff;
+  border-bottom: 3px solid #ac2418;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* Remove unwanted MDX-generated header spacing */
+.pact-set-next-header > p {
+  margin: 0;
+  padding: 0;
+}
+
+/* Information grid */
+.pact-set-next-body {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  padding: 0.85rem 0;
+}
+
+/* Individual information columns */
+.pact-set-next-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.75rem;
+  text-align: center;
+}
+
+/* Remove unwanted MDX-generated content spacing */
+.pact-set-next-item > p,
+.pact-set-next-item > span,
+.pact-set-next-item > strong {
+  margin: 0;
+  padding: 0;
+}
+
+/* Vertical dividers */
+.pact-set-next-item + .pact-set-next-item {
+  border-left: 1px solid var(--pact-doc-border, #e5eaf0);
+}
+
+/* Information labels */
+.pact-set-next-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: var(--ifm-color-emphasis-700);
+}
+
+/* Information values */
+.pact-set-next-item strong {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ifm-font-color-base);
+}
+
+/* Mobile layout */
+@media (max-width: 600px) {
+  .pact-set-next-body {
+    grid-template-columns: 1fr;
+    padding: 0 1rem;
+  }
+
+  .pact-set-next-item {
+    padding: 0.75rem 0;
+  }
+
+  .pact-set-next-item + .pact-set-next-item {
+    border-left: none;
+    border-top: 1px solid var(--pact-doc-border, #e5eaf0);
+  }
+
+  .pact-set-next-header {
+    font-size: 0.95rem;
   }
 }

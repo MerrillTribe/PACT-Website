@@ -11,7 +11,32 @@ import { ClipboardList, Download } from 'lucide-react';
 
 This exercise helps Provo neighborhoods practice how to communicate when normal systems such as cell service, internet, or power may be limited or unavailable.
 
-The next Provo Prepared exercise will be held on **April 15, 2027, from 6:00 PM to 8:00 PM**.
+<div className="pact-set-next">
+
+  <div className="pact-set-next-header">
+    Provo Prepared Exercise — April 2027
+  </div>
+
+  <div className="pact-set-next-body">
+
+    <div className="pact-set-next-item">
+      <span className="pact-set-next-label">Date</span>
+      <strong>April 15, 2027</strong>
+    </div>
+
+    <div className="pact-set-next-item">
+      <span className="pact-set-next-label">Time</span>
+      <strong>6:00 PM – 8:00 PM MDT</strong>
+    </div>
+
+    <div className="pact-set-next-item">
+      <span className="pact-set-next-label">Exercise Area</span>
+      <strong>Provo City</strong>
+    </div>
+
+  </div>
+
+</div>
 
 
 <div style={{
@@ -255,39 +280,29 @@ ACC Radio Operators will transmit to their District Radio Operator using the dis
 
 Simulated Emergency Tests (SETs) give PACT members an opportunity to practice [**activation**](/docs/operations/activation), [**deployment**](/docs/operations/deployment), and emergency communications procedures in a realistic field environment. Building on skills developed during [**weekly training nets**](/docs/training/weekly-training-net), these exercises provide hands-on experience operating radio equipment, coordinating with Net Control, and reporting information from locations throughout Provo.
 
-<div className="cert-progress">
+<div className="pact-set-next">
 
-  <div
-    className="cert-card cert-blue"
-    style={{flex: '1 1 100%'}}
-  >
-    <div className="cert-card-header">
-      Rising Waters — February 2027
+  <div className="pact-set-next-header">
+    Rising Waters SET — February 2027
+  </div>
+
+  <div className="pact-set-next-body">
+
+    <div className="pact-set-next-item">
+      <span className="pact-set-next-label">Date</span>
+      <strong>February 20, 2027</strong>
     </div>
 
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-      gap: '0.75rem 1.5rem',
-      paddingTop: '1rem',
-    }}>
-
-      <div>
-        <strong>Date</strong>
-        <div>Saturday, February 20, 2027</div>
-      </div>
-
-      <div>
-        <strong>Time</strong>
-        <div>9:00 AM – 12:00 PM MST</div>
-      </div>
-
-      <div>
-        <strong>Exercise Area</strong>
-        <div>Provo River Corridor</div>
-      </div>
-
+    <div className="pact-set-next-item">
+      <span className="pact-set-next-label">Time</span>
+      <strong>9:00 AM – 12:00 PM MST</strong>
     </div>
+
+    <div className="pact-set-next-item">
+      <span className="pact-set-next-label">Exercise Area</span>
+      <strong>Provo River Corridor</strong>
+    </div>
+
   </div>
 
 </div>
