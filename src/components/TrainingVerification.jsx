@@ -109,28 +109,37 @@ export function TrainingProgress({memberId, currentLevel = 0}) {
   const verifiedIds = new Set(
     claims.filter(item => item.status === 'verified').map(item => item.requirementId)
   );
+  const latestClaims = new Map();
+  for (const claim of claims) {
+    const prior = latestClaims.get(claim.requirementId);
+    if (!prior || (claim.createdAt?.toMillis?.() || 0) >= (prior.createdAt?.toMillis?.() || 0)) latestClaims.set(claim.requirementId, claim);
+  }
+  const pendingIds = new Set([...latestClaims].filter(([,claim])=>claim.status==='pending').map(([id])=>id));
   const netProgress = calculateNetProgress(nets, level);
   const participationProgress = calculateParticipationProgress(participationClaims, level);
   const totalsByLevel = LEVELS.map(group => {
     const items = group.items.filter(item => !item.optional);
     const awarded = group.level <= level;
-    const done = awarded
-      ? items.length
-      : items.filter(item =>
-          (ELIGIBLE_TYPES.has(item.type) && verifiedIds.has(item.id)) ||
-          (netProgress[item.id] && netProgress[item.id].done >= netProgress[item.id].required) ||
-          (participationProgress[item.id] && participationProgress[item.id].done >= participationProgress[item.id].required)
-        ).length;
+    const isDone = item => awarded ||
+      (item.type === 'prerequisite' && Number.isInteger(item.prerequisiteLevel) && item.prerequisiteLevel > 0 && level >= item.prerequisiteLevel) ||
+      (ELIGIBLE_TYPES.has(item.type) && verifiedIds.has(item.id)) ||
+      (netProgress[item.id] && netProgress[item.id].done >= netProgress[item.id].required) ||
+      (participationProgress[item.id] && participationProgress[item.id].done >= participationProgress[item.id].required);
+    const done = items.filter(isDone).length;
+    const pending = items.filter(item => !isDone(item) && ELIGIBLE_TYPES.has(item.type) && pendingIds.has(item.id)).length;
     const total = items.length;
     return {
       level: group.level,
       name: group.name,
       done,
+      pending,
       total,
       percentage: total ? Math.round((done / total) * 100) : 0,
     };
   });
   const completed = totalsByLevel.reduce((sum, item) => sum + item.done, 0);
+  const pending = totalsByLevel.reduce((sum,item)=>sum+item.pending,0);
+  const width = (count,total) => `${!loading && total ? count/total*100 : 0}%`;
   const total = totalsByLevel.reduce((sum, item) => sum + item.total, 0);
   const percentage = total ? Math.round((completed / total) * 100) : 0;
 
@@ -143,7 +152,7 @@ export function TrainingProgress({memberId, currentLevel = 0}) {
     }}>
       <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.5rem'}}>
         <h2 style={{margin: 0}}>Overall Certification Progress</h2>
-        <strong>{loading ? 'Loading…' : `${completed} / ${total} · ${percentage}%`}</strong>
+        <strong>{loading ? 'Loading…' : `${completed} / ${total} · ${percentage}%${pending ? ` · ${pending} pending` : ""}`}</strong>
       </div>
       <div
         role="progressbar"
@@ -151,16 +160,17 @@ export function TrainingProgress({memberId, currentLevel = 0}) {
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={loading ? 0 : completed}
+        aria-valuetext={loading ? "Loading" : `${completed} verified, ${pending} pending, ${total} required`}
         style={{height: 13, background: 'var(--ifm-color-emphasis-200)', borderRadius: 99, overflow: 'hidden', margin: '0.8rem 0 1.2rem'}}
       >
-        <div style={{width: `${loading ? 0 : percentage}%`, height: '100%', background: '#b02d3b', borderRadius: 99}} />
+        <div style={{display:'flex',height:'100%'}}><div style={{width:width(completed,total),background:'#b02d3b'}}/><div style={{width:width(pending,total),background:'#e9a0a8'}}/></div>
       </div>
       <div className="pact-training-level-progress">
         {totalsByLevel.map(item => (
           <div key={item.level}>
             <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.35rem'}}>
               <strong>Level {item.level} — {item.name}</strong>
-              <span style={{fontSize: '0.9rem'}}>{loading ? 'Loading…' : `${item.done} / ${item.total} · ${item.percentage}%`}</span>
+              <span style={{fontSize: '0.9rem'}}>{loading ? 'Loading…' : `${item.done} / ${item.total} · ${item.percentage}%${item.pending ? ` · ${item.pending} pending` : ""}`}</span>
             </div>
             <div
               role="progressbar"
@@ -168,9 +178,10 @@ export function TrainingProgress({memberId, currentLevel = 0}) {
               aria-valuemin={0}
               aria-valuemax={item.total}
               aria-valuenow={loading ? 0 : item.done}
+              aria-valuetext={loading ? "Loading" : `${item.done} verified, ${item.pending} pending, ${item.total} required`}
               style={{height: 9, background: 'var(--ifm-color-emphasis-200)', borderRadius: 99, marginTop: '0.4rem', overflow: 'hidden'}}
             >
-              <div style={{height: '100%', width: `${loading ? 0 : item.percentage}%`, background: 'var(--ifm-color-primary)', borderRadius: 99}} />
+              <div style={{display:'flex',height:'100%'}}><div style={{width:width(item.done,item.total),background:'var(--ifm-color-primary)'}}/><div style={{width:width(item.pending,item.total),background:'#8bbce8'}}/></div>
             </div>
           </div>
         ))}

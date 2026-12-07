@@ -270,7 +270,7 @@ export default function NetAttendanceManager({notify, active = true}) {
             <table style={{width: '100%'}}>
               <thead><tr><th>Call sign</th><th>Attendee</th><th>Role</th></tr></thead>
               <tbody>{entries.map(item => (
-                <tr key={item.id}><td>{item.callSign}</td><td>{item.attendeeType === 'guest' ? 'Guest' : 'PACT member'}</td>
+                <tr key={item.id}><td>{roster.find(m=>m.id===item.memberId)?.callSign || item.callSign}{item.memberId && roster.find(m=>m.id===item.memberId)?.callSign && normalize(roster.find(m=>m.id===item.memberId).callSign)!==normalize(item.callSign) && <div><small>Recorded as {item.callSign}</small></div>}</td><td>{item.attendeeType === 'guest' ? 'Guest' : 'PACT member'}</td>
                   <td>{item.role === 'netControl' ? 'Net Control' : 'Checked in'}</td></tr>
               ))}</tbody>
             </table>

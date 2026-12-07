@@ -33,6 +33,18 @@ export function calculateLeaderboard({members,net,group,changes,training, today=
     const opted=sorted.filter(r=>r.label);
     boards[k]=opted.slice(0,5).map((r,i)=>({label:r.label,score:r[k],rank:opted.findIndex(x=>x[k]===r[k])+1}));
   }
+  // Publish only call signs, level transitions and dates, never IDs or review notes.
+  const recentAdvancements=changes.flatMap(c=>{
+    const r=rows.get(c.memberId),date=timestampDay(c.changedAt);
+    if(!r?.label||!date||date<annual||date>today||!Number.isInteger(c.previousLevel)||!Number.isInteger(c.newLevel)||c.previousLevel<0||c.newLevel>4||c.newLevel<=c.previousLevel)return [];
+    return [{label:r.label,previousLevel:c.previousLevel,newLevel:c.newLevel,date,time:c.changedAt.toDate().getTime()}];
+  }).sort((a,b)=>b.time-a.time||a.label.localeCompare(b.label));
+  const advancementKeys=new Set();
+  boards.recentAdvancements=recentAdvancements.filter(r=>{
+    const key=JSON.stringify([r.label,r.previousLevel,r.newLevel,r.date]);
+    if(advancementKeys.has(key))return false;
+    advancementKeys.add(key);return true;
+  }).slice(0,5).map(({time,...r})=>r);
   const personal=[...rows.values()].map(({label,...r})=>r);
   return {boards,personal,today,start,annual};
 }

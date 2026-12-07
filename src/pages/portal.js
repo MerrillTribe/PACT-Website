@@ -672,7 +672,7 @@ export default function Portal() {
               />
             )}
 
-            {tab === 'leaderboard' && <PactLeaderboard memberId={memberId} />}
+            {tab === 'leaderboard' && <PactLeaderboard memberId={memberId} callSign={member?.callSign} />}
 
             {tab === 'readiness' && (
               <>
@@ -949,9 +949,15 @@ function Training({member, memberId}) {
           const upcoming = group.level === nextLevel;
           return (
             <details key={group.level} open={undefined} className={`${styles.panel} pact-training-level`}>
-              <summary className="pact-training-summary">
-                <strong>Level {group.level} — {group.name}</strong>
-                <small>{awarded ? '✓ Certification awarded' : upcoming ? 'Next certification' : 'Future certification'} · {group.items.filter(item => !item.optional).length} required items</small>
+              <summary className="pact-training-summary pact-cert-summary">
+                <span className="pact-cert-chevron" aria-hidden="true"/>
+                <span className="pact-cert-heading">
+                  <strong>Level {group.level} — {group.name}</strong>
+                  <small>{group.items.filter(item => !item.optional).length} required items</small>
+                </span>
+                <span className={`pact-cert-status pact-cert-status--${awarded ? 'awarded' : upcoming ? 'next' : 'future'}`}>
+                  {awarded ? '✓ Certification awarded' : upcoming ? 'Next certification' : 'Future certification'}
+                </span>
               </summary>
               <div className="pact-training-details">
                 {group.description && <p>{group.description}</p>}
@@ -967,7 +973,7 @@ function Training({member, memberId}) {
                         const request = latestRequirementClaims.get(item.id);
                         const status = request?.status;
                         const attendanceComplete = Boolean(attendance && attendance.done >= attendance.required);
-                        const completed = awarded || attendanceComplete || status === 'verified';
+                        const completed = awarded || (item.type === 'prerequisite' && Number.isInteger(item.prerequisiteLevel) && item.prerequisiteLevel > 0 && currentLevel >= item.prerequisiteLevel) || attendanceComplete || status === 'verified';
 
                         const badgeStatus = completed
                           ? 'verified'

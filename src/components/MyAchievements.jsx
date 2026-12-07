@@ -48,4 +48,38 @@ function Emblem({earned,kind,goal,keyName}) {
     <text x="42" y={medal?53:64} textAnchor="middle" fontSize="18" fontWeight="800" fill={color}>{goal}</text>
   </svg>;
 }
-export default function MyAchievements({state}){const [filter,setFilter]=useState('all');const data=state.data;const counts=data?.lifetime;const earned=new Set(earnedAchievements(counts,data?.earnedAchievements));return <section style={panel}><h2>My Achievements</h2><p>Lifetime milestones from verified attendance. Achievements are separate from official certification levels.</p>{state.loading?<p>Loading achievements…</p>:state.error?<p role="alert">Achievements: {state.error}</p>:!counts?<p>Achievements will be available after an administrator refreshes the leaderboard.</p>:<><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:12}}><strong>{earned.size} of {all.length} earned</strong><label>Show <select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All achievements</option><option value="earned">Earned</option><option value="locked">Locked</option></select></label></div><progress aria-label="Achievements earned" value={earned.size} max={all.length} style={{width:'100%'}}/><p><small>Based on recorded attendance as of {data.today}. Progress updates with the leaderboard refresh.</small></p>{groups.map(([title,kind,items])=>{const shown=items.filter(([id])=>filter==='all'||(filter==='earned')===earned.has(id));return shown.length?<div key={kind}><h3>{title}</h3><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(155px,1fr))',gap:12,marginBottom:24}}>{shown.map(([id,name,goal,key])=>{const done=earned.has(id),n=counts[key]||0;return <article key={id} style={{border:'1px solid var(--ifm-color-emphasis-300)',borderRadius:10,padding:12,textAlign:'center'}}><Emblem earned={done} kind={kind} goal={goal} keyName={key}/><div><strong>{name}</strong></div><small>{goal} {labels[key]}</small><div style={{marginTop:8}}>{done?<strong>✓ Earned</strong>:<><progress aria-label={name+' progress'} value={Math.min(n,goal)} max={goal} style={{width:'100%'}}/><small>{Math.min(n,goal)} / {goal} · Locked</small></>}</div></article>})}</div></div>:null})}{filter!=='all'&&!all.some(([id])=>(filter==='earned')===earned.has(id))&&<p>No achievements in this category yet.</p>}</>}</section>}
+// PACT achievement dashboard layout v1
+const achievementProgressColor = kind => '#2164a6';
+const milestoneCount = (counts,key) => Math.max(0,Number(counts?.[key])||0);
+function milestoneText(n,key) {
+  const singular={net:'weekly net check-in',netControl:'net as Net Control',event:'PACT event',interface:'interface meeting',exercise:'training exercise',total:'verified activity'};
+  return `${n} ${n===1?singular[key]:labels[key]}`;
+}
+function AchievementStatus({done,n}) {
+  return <span className={`pact-request-status pact-request-status--${done?'verified':n>0?'pending':'unverified'}`}>{done?'✓ Earned':n>0?'In Progress':'Not Started'}</span>;
+}
+export default function MyAchievements({state}) {
+  const [filter,setFilter]=useState('all');
+  const data=state.data, counts=data?.lifetime;
+  const earned=new Set(earnedAchievements(counts,data?.earnedAchievements));
+  const upcoming=groups.flatMap(([,kind,items])=>items.map(([id,name,goal,key])=>({id,name,goal,key,kind,n:milestoneCount(counts,key)})))
+    .filter(a=>!earned.has(a.id)).sort((a,b)=>b.n/b.goal-a.n/a.goal || (a.goal-a.n)-(b.goal-b.n)).slice(0,3);
+  const percent=100*earned.size/all.length;
+  return <section style={panel} className="pact-achievement-dashboard">
+    <h2>My Achievements</h2>
+    <p>Lifetime milestones from verified attendance. Achievements are separate from official certification levels.</p>
+    {state.loading?<p>Loading achievements…</p>:state.error?<p role="alert">Achievements: {state.error}</p>:!counts?<p>Achievements will be available after an administrator refreshes all statistics.</p>:<>
+      <div className="pact-ach-overview">
+        <div className="pact-ach-ring" role="img" aria-label={`${earned.size} of ${all.length} achievements earned`}>
+          <svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="46" fill="none" stroke="var(--ifm-color-emphasis-200)" strokeWidth="8"/>{percent>0&&<circle cx="55" cy="55" r="46" fill="none" stroke="#b02d3b" strokeWidth="8" strokeDasharray={`${2*Math.PI*46*percent/100} ${2*Math.PI*46}`} strokeLinecap="round" transform="rotate(-90 55 55)"/>}<text x="55" y="54" textAnchor="middle" fontSize="25" fontWeight="700" fill="currentColor">{earned.size}/{all.length}</text><text x="55" y="72" textAnchor="middle" fontSize="11" fill="currentColor">Earned</text></svg>
+        </div>
+        <div className="pact-ach-category-progress">{groups.map(([title,kind,items])=>{const n=items.filter(([id])=>earned.has(id)).length;return <div key={kind}><div className="pact-ach-line"><strong>{title}</strong><span>{n}/{items.length}</span></div><div className="pact-ach-track" role="progressbar" aria-label={`${title} achievements earned`} aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={n}><div style={{width:`${n/items.length*100}%`,background:'#2164a6'}}/></div></div>})}</div>
+      </div>
+      <p className="pact-ach-date"><small>Based on recorded attendance as of {data.today || 'the latest refresh'}.</small></p>
+      <div className="pact-ach-upcoming"><h3>Upcoming Achievements</h3>{upcoming.length?upcoming.map(a=><div key={a.id} className="pact-ach-upcoming-row"><div className="pact-ach-mini-emblem"><Emblem earned={false} kind={a.kind} goal={a.goal} keyName={a.key}/></div><div className="pact-ach-upcoming-info"><div className="pact-ach-line"><strong>{a.name}</strong><span>{a.n}/{a.goal}</span></div><small>{milestoneText(a.goal-a.n,a.key)} remaining</small><div className="pact-ach-track" role="progressbar" aria-label={`${a.name} progress`} aria-valuemin={0} aria-valuemax={a.goal} aria-valuenow={a.n}><div style={{width:`${a.n/a.goal*100}%`,background:achievementProgressColor(a.kind)}}/></div></div></div>):<p>All achievement milestones earned.</p>}</div>
+      <div className="pact-ach-collection-heading"><h3>Achievement Collection</h3><label>Show <select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All achievements</option><option value="earned">Earned</option><option value="locked">Unearned</option></select></label></div>
+      {groups.map(([title,kind,items])=>{const shown=items.filter(([id])=>filter==='all'||(filter==='earned')===earned.has(id));const groupEarned=items.filter(([id])=>earned.has(id)).length;return shown.length?<div key={kind} className="pact-ach-category"><div className="pact-ach-line pact-ach-category-heading"><h4>{title}</h4><small>{groupEarned} of {items.length} earned</small></div><div className="pact-ach-grid">{shown.map(([id,name,goal,key])=>{const done=earned.has(id),n=milestoneCount(counts,key);return <article key={id} className="pact-ach-card"><div className="pact-ach-emblem"><Emblem earned={done} kind={kind} goal={goal} keyName={key}/></div><strong className="pact-ach-name">{name}</strong><small className="pact-ach-requirement">{milestoneText(goal,key)}</small><div className="pact-ach-card-bottom">{!done&&<><progress aria-label={`${name} progress`} value={Math.min(n,goal)} max={goal} style={{accentColor:achievementProgressColor(kind)}}/><small>{Math.min(n,goal)} / {goal}</small></>}<AchievementStatus done={done} n={n}/></div></article>})}</div></div>:null})}
+      {filter!=='all'&&!all.some(([id])=>(filter==='earned')===earned.has(id))&&<p>No achievements match this filter yet.</p>}
+    </>}
+  </section>;
+}

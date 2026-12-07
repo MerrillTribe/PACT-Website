@@ -1,6 +1,7 @@
 import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import {districtName, districtNumber, DISTRICT_NAMES, NEIGHBORHOODS} from '../lib/pactDistricts';
 import React, {useEffect, useMemo, useState} from 'react';
+import './MemberRosterDetails.css';
 import {createPortal} from 'react-dom';
 import {
   collection,
@@ -72,15 +73,28 @@ export default function MemberRoster({newMemberFormTarget = null,
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
 
-  async function importGuestAttendance(m) {
+  // PACT call sign history
+  const [callHistory,setCallHistory]=useState(null);
+  const [historyError,setHistoryError]=useState('');
+  useEffect(()=>{setCallHistory(null);setHistoryError('');},[expandedId]);
+  async function loadCallHistory(m) {
+    setHistoryError('');
+    try {
+      const snap=await getDocs(query(collection(db,'callSignChanges'),where('memberId','==',m.id)));
+      setCallHistory({id:m.id,rows:snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.changedAt?.seconds||0)-(a.changedAt?.seconds||0))});
+    } catch(e){setHistoryError(e.message||'Unable to load history.');}
+  }
+  async function importGuestAttendance(m, selectedCall = m.callSign) {
     if (!canAward || saving) return;
     setSaving(true); setError(''); setNotice('');
     try {
-      const call = text(m.callSign).toUpperCase();
+      const call = text(selectedCall).toUpperCase();
       const guests = await findGuestAttendance(call);
       if (!guests.length) { setNotice('No matching verified guest check-ins found.'); return; }
-      if (!window.confirm(`Transfer ${guests.length} guest check-ins for ${call} to ${m.id}?`)) return;
-      const result = await reconcileGuestAttendance(m.id, call, guests);
+      // Confirm each dated record: former call signs can be reassigned.
+      const selected = guests.filter(g=>window.confirm(`Transfer guest check-in ${g.data().sessionId} for ${call} to ${m.id}? Confirm this person held the call sign on that date.`));
+      if (!selected.length) return;
+      const result = await reconcileGuestAttendance(m.id, call, selected);
       setNotice(result);
     } catch (err) { setError(err.message || 'Unable to import guest attendance.'); }
     finally { setSaving(false); }
@@ -159,6 +173,10 @@ export default function MemberRoster({newMemberFormTarget = null,
         return;
       }
     }
+    const callChanged = text(m.callSign).toUpperCase() !== data.callSign;
+    if (callChanged && data.callSign && !/^[A-Z0-9]{2,24}$/.test(data.callSign)) {
+      setError('Enter a valid amateur call sign without spaces or punctuation.'); return;
+    }
     const newLevel = Number(draft.certificationLevel);
     const oldLevel = certifiedLevel(m);
     const levelChanged = newLevel !== oldLevel;
@@ -185,9 +203,18 @@ export default function MemberRoster({newMemberFormTarget = null,
     data.updatedBy = auth.currentUser?.uid || '';
     setSaving(true);
     try {
-      if (levelChanged) {
+      if (callChanged && data.callSign) {
+        const fresh = await getDocs(collection(db,'members'));
+        if (fresh.docs.some(d=>d.id!==m.id && text(d.data().callSign).toUpperCase()===data.callSign)) throw new Error('This call sign is already assigned to another member.');
+      }
+      if (levelChanged || callChanged) {
         const batch = writeBatch(db);
         batch.update(doc(db, 'members', m.id), {...data, certificationLevel: newLevel});
+        if (callChanged) batch.set(doc(collection(db,'callSignChanges')), {
+          memberId:m.id, previousCallSign:text(m.callSign), newCallSign:data.callSign,
+          changedBy:auth.currentUser.uid, changedAt:serverTimestamp(),
+        });
+        if (levelChanged)
         batch.set(doc(collection(db, 'certificationChanges')), {
           memberId: m.id,
           previousLevel: oldLevel,
@@ -202,7 +229,8 @@ export default function MemberRoster({newMemberFormTarget = null,
       }
       setEditingId(null);
       setReason('');
-      setNotice('');
+      setCallHistory(null);
+      setNotice(callChanged ? 'Call sign updated. Historical attendance preserved. Refresh All Statistics to update published rankings.' : '');
     } catch (err) {
       setError(`Unable to save: ${err?.message || 'Unknown error'}`);
     } finally {
@@ -258,7 +286,7 @@ export default function MemberRoster({newMemberFormTarget = null,
           <option value="all">All levels</option>
           {Object.entries(LEVELS).map(([num, name]) => <option key={num} value={num}>Level {num} · {name}</option>)}
         </select></label>
-        <label>Engagement (90 days)<select style={control} disabled={!engagement.ready} value={engagementFilter} onChange={e=>setEngagementFilter(e.target.value)}><option value="all">All engagement levels</option>{statuses.map(v=><option key={v}>{v}</option>)}</select></label>
+        <label>Engagement<select style={control} disabled={!engagement.ready} value={engagementFilter} onChange={e=>setEngagementFilter(e.target.value)}><option value="all">All engagement levels</option>{statuses.map(v=><option key={v}>{v}</option>)}</select></label>
         
       <CapabilityFilter value={capabilityFilter} onChange={setCapabilityFilter} disabled={!capabilities.ready}/>
       </div>
@@ -310,32 +338,56 @@ export default function MemberRoster({newMemberFormTarget = null,
                 <button type="button" disabled={saving} onClick={() => save(m)}>{saving ? 'Saving…' : 'Save changes'}</button>
                 <button type="button" disabled={saving} onClick={() => setEditingId(null)}>Cancel</button>
               </div>
-            </div> : <div>
-              <strong>Member details</strong>
-              <div style={{margin:'0.75rem 0',overflowWrap:'anywhere'}}>
-                <strong>Contact information</strong>
-                <div>Phone: {contactCell(m.id,'phone')}</div>
-                <div>Email: {contactCell(m.id,'email')}</div>
-                <div>Address: {contactCell(m.id,'address')}</div>
+            </div> : <div className="pact-member-dashboard">
+              {/* PACT expanded member dashboard */}
+              <header className="pact-member-header">
+                <div><span className="pact-member-muted">Member profile</span><h3>{fullName(m)}{text(m.callSign) && <span className="pact-member-header-call"> · {text(m.callSign)}</span>}</h3></div>
+                <div className="pact-member-tags"><span className="pact-member-chip">{m.id}</span><span className="pact-member-chip">{districtName(m.district) || 'District not recorded'}</span><span className="pact-member-chip pact-member-cert">Level {certifiedLevel(m)} — {LEVELS[certifiedLevel(m)]}</span></div>
+              </header>
+              <div className="pact-member-grid">
+                <section className="pact-member-card">
+                  <h4>Contact Information</h4>
+                  <div className="pact-member-kv"><span>Phone</span><strong>{contactCell(m.id,'phone')}</strong></div>
+                  <div className="pact-member-kv"><span>Email</span><strong>{contactCell(m.id,'email')}</strong></div>
+                  <div className="pact-member-kv"><span>Address</span><strong>{contactCell(m.id,'address')}</strong></div>
+                  {canEdit && contacts !== null && !contactError && <ContactEditor key={m.id} memberId={m.id} contact={contacts[m.id]}/>}
+                </section>
+                <section className="pact-member-card">
+                  <h4>Membership Details</h4>
+                  <div className="pact-member-kv"><span>PACT ID</span><strong>{m.id}</strong></div>
+                  <div className="pact-member-kv"><span>GMRS call sign</span><strong>{text(m.gmrsCallSign) || '—'}</strong></div>
+                  <div className="pact-member-kv"><span>License</span><strong>{text(m.licenseType) || 'Not recorded'}</strong></div>
+                  <div className="pact-member-kv"><span>District</span><strong>{districtName(m.district) || 'Not recorded'}</strong></div>
+                  <div className="pact-member-kv"><span>Neighborhood</span><strong>{text(m.neighborhood) || 'Not recorded'}</strong></div>
+                </section>
+                <section className="pact-member-card">
+                  <h4>Participation Summary</h4>
+                  {engagement.ready && engagement.byId[m.id] ? <EngagementDetails data={engagement.byId[m.id]}/> : <p className="pact-member-muted">{engagement.error ? 'Participation data unavailable.' : engagement.ready ? 'No participation summary available.' : 'Loading participation…'}</p>}
+                </section>
+              <section className="pact-member-card pact-member-history">
+                <h4>Call Sign History</h4>
+                <div className="pact-member-kv"><span>Current call sign</span><strong>{text(m.callSign)||'Not recorded'}</strong></div>
+                <button type="button" onClick={()=>loadCallHistory(m)}>Load call sign history</button>
+                {historyError && <p role="alert">{historyError}</p>}
+                {callHistory?.id===m.id && <div>
+                  {!callHistory.rows.length && <p>No recorded changes.</p>}
+                  {callHistory.rows.map(h=><div key={h.id} style={{padding:'.4rem 0',borderBottom:'1px solid var(--ifm-color-emphasis-200)'}}>
+                    {h.previousCallSign||'Not recorded'} → {h.newCallSign||'Not recorded'} · {h.changedAt?.toDate?.().toLocaleDateString()||'Date unavailable'}
+                    {canAward && h.previousCallSign && text(h.previousCallSign).toUpperCase()!==text(m.callSign).toUpperCase() && <button type="button" disabled={saving} onClick={()=>importGuestAttendance(m,h.previousCallSign)} style={{marginLeft:'.5rem'}}>Review former-call guest check-ins</button>}
+                  </div>)}
+                </div>}
+              </section>
               </div>
-              <CapabilityDetails state={capabilities} memberId={m.id}/>
-              {engagement.ready && <EngagementDetails data={engagement.byId[m.id]}/>}
-                        {role === 'admin' && (
-                          <div style={{margin: '0.65rem 0'}}>
-                            <button type="button" className="button button--secondary button--sm"
-                              onClick={() => onEditLocation(m.id)}>
-                              Edit Location on Map
-                            </button>
-                          </div>
-                        )}
-              <div>PACT ID: {m.id}</div>
-              <div>GMRS call sign: {text(m.gmrsCallSign) || '—'}</div>
-              <div>License: {text(m.licenseType) || 'Not recorded'}</div>
-              <div>District: {districtName(m.district) || 'Not recorded'}</div>
-              <div>Neighborhood: {text(m.neighborhood) || 'Not recorded'}</div>
-              {canAward && text(m.callSign) && <div><button type="button" disabled={saving} onClick={() => importGuestAttendance(m)}>Import guest attendance</button></div>}
-              {canEdit && <button type="button" style={{marginTop: '0.65rem'}} onClick={() => beginEdit(m)}>Edit member</button>}
-              {!canAward && <p><small>Only administrators can change certification levels.</small></p>}
+              <section className="pact-member-card"><CapabilityDetails state={capabilities} memberId={m.id}/></section>
+              <section className="pact-member-card pact-member-actions">
+                <h4>Member Actions</h4>
+                <div className="pact-member-action-row">
+                  {canEdit && <button type="button" className="button button--primary button--sm" onClick={() => beginEdit(m)}>Edit member</button>}
+                  {role === 'admin' && <button type="button" onClick={() => onEditLocation(m.id)}>Edit Location on Map</button>}
+                  {canAward && text(m.callSign) && <button type="button" disabled={saving} onClick={() => importGuestAttendance(m)}>Import guest attendance</button>}
+                </div>
+                {!canAward && <p><small>Only administrators can change certification levels.</small></p>}
+              </section>
             </div>}
           </td></tr>}
         </React.Fragment>)}</tbody>
@@ -426,4 +478,51 @@ function CreateMemberProfile({members,loading,onCreated}) {
       </div><button type="submit" className="button button--primary" style={{marginTop:'1rem'}}>{busy?'Creating…':'Create Member Profile'}</button>
     </fieldset></form>{error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
   </section>;
+}
+
+// PACT contact editor — separate from membership and authentication records.
+function ContactEditor({memberId, contact}) {
+  const keys = ['phone','email','address','city'];
+  const limits = {phone:60,email:254,address:200,city:100};
+  const labels = {phone:'Phone number',email:'Email address',address:'Street address',city:'City'};
+  const [draft,setDraft] = useState(null);
+  const [original,setOriginal] = useState(null);
+  const [saving,setSaving] = useState(false);
+  const [message,setMessage] = useState('');
+  function start() {
+    const values = Object.fromEntries(keys.map(k=>[k,text(contact?.[k])]));
+    setOriginal({exists:!!contact,values}); setDraft(values); setMessage('');
+  }
+  async function saveContact(e) {
+    e.preventDefault();
+    if (saving || !draft || !original) return;
+    const values = Object.fromEntries(keys.map(k=>[k,text(draft[k])]));
+    if (keys.some(k=>values[k].length>limits[k])) {setMessage('A contact field is too long.'); return;}
+    setSaving(true); setMessage('');
+    try {
+      await runTransaction(db, async tx=>{
+        const ref = doc(db,'memberPrivate',memberId);
+        const snap = await tx.get(ref);
+        if (snap.exists()!==original.exists || keys.some(k=>text(snap.data()?.[k])!==original.values[k])) throw new Error('Contact information changed. Cancel and reopen the editor.');
+        const updated = {...values,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid};
+        if (snap.exists()) tx.update(ref,updated);
+        else tx.set(ref,{...updated,memberId,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});
+      });
+      setDraft(null); setOriginal(null); setMessage('Contact information saved.');
+    } catch(e) {setMessage(e.message||'Unable to save contact information.');}
+    finally {setSaving(false);}
+  }
+  return <div style={{marginTop:'.6rem'}}>
+    {!draft ? <button type="button" onClick={start}>Edit contact information</button> :
+      <form onSubmit={saveContact} style={{maxWidth:700}}>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:'.65rem'}}>
+          {keys.map(k=><label key={k}>{labels[k]}<input style={control} type={k==='email'?'email':k==='phone'?'tel':'text'} maxLength={limits[k]} disabled={saving} value={draft[k]} onChange={e=>setDraft(old=>({...old,[k]:e.target.value}))}/></label>)}
+        </div>
+        <div style={{display:'flex',gap:'.5rem',marginTop:'.65rem'}}>
+          <button type="submit" disabled={saving}>{saving?'Saving…':'Save contact information'}</button>
+          <button type="button" disabled={saving} onClick={()=>{setDraft(null);setOriginal(null);setMessage('');}}>Cancel</button>
+        </div>
+      </form>}
+    {message && <p role="status">{message}</p>}
+  </div>;
 }
