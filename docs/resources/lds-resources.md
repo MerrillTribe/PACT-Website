@@ -93,7 +93,7 @@ The PACT Net provides an emergency communication path to Provo City emergency ma
 
 - When: Every Wednesday @ 8:30 PM
 - Check-ins: **439.800 MHz simplex**
-- Announcements/Training: **443.575 MHz (+)**, CTCSS 123.0 Hz
+- Announcements/Training: **448.575 MHz (−)**, CTCSS 123.0 Hz
 
 :::info Emergency Use
 During an emergency, use **439.800 MHz simplex** to communicate with Net Control at the Provo City Emergency Operations Center (EOC).
