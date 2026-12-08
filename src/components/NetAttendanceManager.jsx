@@ -1,3 +1,4 @@
+import {isCurrentMember} from '../lib/membershipStatus.mjs';
 import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import React, {useEffect, useMemo, useState} from 'react';
 import {
@@ -97,6 +98,7 @@ export default function NetAttendanceManager({notify, active = true}) {
   const rosterIndex = useMemo(() => {
     const index = new Map();
     for (const member of roster) {
+      if (!isCurrentMember(member)) continue;
       const call = normalize(member.callSign);
       if (!call) continue;
       const candidates = index.get(call) || [];

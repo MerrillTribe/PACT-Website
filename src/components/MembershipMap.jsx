@@ -1,3 +1,4 @@
+import {isCurrentMember} from '../lib/membershipStatus.mjs';
 import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import {districtName, districtNumber, DISTRICT_NAMES, NEIGHBORHOODS} from '../lib/pactDistricts';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
@@ -100,7 +101,9 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
     };
   }, []);
 
-  const sortedIds = useMemo(() => Object.keys(people).sort(sortId), [people]);
+  const sortedIds = useMemo(() => Object.keys(people).filter(id=>isCurrentMember(people[id])).sort(sortId), [people]);
+  const selectedIsCurrent=!!selectedMemberId && isCurrentMember(people[selectedMemberId]);
+  useEffect(()=>{if(dataReady && selectedMemberId && !selectedIsCurrent){onSelectedChange('');setEditing(false);setPicked(IDLE_COORDS);}},[dataReady,selectedMemberId,selectedIsCurrent,onSelectedChange]);
   const hasPin = id => Number.isFinite(locations[id]?.lat) && Number.isFinite(locations[id]?.lng);
   const savedAddress = id => locations[id]?.address?.trim() || contacts[id]?.address?.trim() || '';
   const savedCity = id => locations[id]?.city?.trim() || contacts[id]?.city?.trim() || '';
@@ -112,7 +115,7 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
     const needle = search.trim().toLowerCase();
     return Object.entries(locations).filter(([id, loc]) => {
       const p = people[id];
-      if (!p || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) return false;
+      if (!p || !isCurrentMember(p) || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) return false;
       if (district !== 'all' && String(districtNumber(p.district)) !== district) return false;
       return !needle || [id, p.name, p.callSign, loc.address, loc.city]
         .some(v => String(v || '').toLowerCase().includes(needle));
@@ -140,6 +143,7 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
 
   useEffect(() => {
     if (!editing || !selectedMemberId || !dataReady) return;
+    if (!people[selectedMemberId] || !isCurrentMember(people[selectedMemberId])) {onSelectedChange('');return;}
     const loc = locations[selectedMemberId];
     setAddress(savedAddress(selectedMemberId));
     setCity(savedCity(selectedMemberId) || 'Provo');
@@ -165,7 +169,7 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
     }
   }, [picked, editing, mapReady]);
 
-  const canSave = dataReady && isAdmin && editing && selectedMemberId && people[selectedMemberId] &&
+  const canSave = dataReady && isAdmin && editing && selectedMemberId && people[selectedMemberId] && isCurrentMember(people[selectedMemberId]) &&
     address.trim() && city.trim() && Number.isFinite(picked.lat) && Number.isFinite(picked.lng) &&
     picked.lat >= 36.9 && picked.lat <= 42.1 && picked.lng >= -114.1 && picked.lng <= -109.0;
 

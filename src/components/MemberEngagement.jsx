@@ -72,7 +72,7 @@ export function EngagementDetails({data}){
   </div>;
 }
 const panel={border:'1px solid var(--ifm-color-emphasis-300)',borderRadius:12,padding:'1rem',margin:'1.5rem 0'};
-export default function MemberEngagement({members,engagement}){
+export default function MemberEngagement({members,historicalMembers=members,engagement}){
   const [historyMonths,setHistoryMonths]=useState(6);
   const {ready,error,byId,records,today,history}=engagement;
   if(!ready)return <section style={panel}><h2>Member Engagement</h2><p role={error?'alert':'status'}>{error?'Attendance data unavailable: '+error:'Loading verified attendance…'}</p></section>;
@@ -81,7 +81,7 @@ export default function MemberEngagement({members,engagement}){
   const percent=(n,d)=>d?Math.round(n/d*100):0;
   // Pie segments use exact category counts.
   const months=Array.from({length:historyMonths},(_,i)=>{const d=new Date(today.slice(0,7)+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+i-historyMonths+1);return d.toISOString().slice(0,7);});
-  const series=months.map(month=>({month,counts:monthlyCounts(records,history,members,month)}));
+  const series=months.map(month=>({month,counts:monthlyCounts(records,history,historicalMembers,month)}));
   const max=Math.max(1,...series.flatMap(s=>s.counts));
   const districts=[1,2,3,4,5,'Unassigned'].map(d=>{const rows=members.filter(m=>{const v=districtNumber(m.district);return d==='Unassigned'?!v:v===d;});return {d,n:rows.length,a:rows.filter(m=>byId[m.id].total>0).length};});
   return <section style={panel} aria-label="Member engagement">
@@ -124,7 +124,7 @@ export default function MemberEngagement({members,engagement}){
       </svg>
       <div style={{flex:'1 1 240px'}}>{statuses.map((s,i)=><div key={s} style={{display:'flex',alignItems:'center',gap:10,margin:'0.5rem 0'}}><span style={{background:statusColors[i],width:12,height:12,borderRadius:3}}/><span style={{flex:1}}>{s} <small>({['10+ recent activities','4–9 recent activities','1–3 recent activities','0 recent, prior participation','0 lifetime activities'][i]})</small></span><strong>{counts[i]}</strong></div>)}</div>
     </div>
-    <hr/><h3>Monthly Participation</h3><label style={{display:"block",marginBottom:12}}>Historical period <select value={historyMonths} onChange={e=>setHistoryMonths(Number(e.target.value))}>{[6,12,24].map(n=><option key={n} value={n}>Last {n} months</option>)}</select></label><p><small>Unique members per activity category; current month is partial.</small></p>
+    <hr/><h3>Monthly Participation</h3><label style={{display:"block",marginBottom:12}}>Historical period <select value={historyMonths} onChange={e=>setHistoryMonths(Number(e.target.value))}>{[6,12,24].map(n=><option key={n} value={n}>Last {n} months</option>)}</select></label><p><small>Historical unique members per activity category, including former members; current month is partial.</small></p>
     <div style={{display:'flex',flexWrap:'wrap',gap:'1rem'}}>{Object.values(categories).map((v,i)=><span key={v}><span style={{display:'inline-block',background:colors[i],width:10,height:10,marginRight:5}}/>{v}</span>)}</div>
     <div style={{overflowX:'auto'}}><div style={{display:'flex',gap:8,minWidth:Math.max(560,historyMonths*128),height:190,marginTop:12}}>{series.map(s=><div key={s.month} style={{flex:1,display:'flex',flexDirection:'column',minWidth:0}}><div style={{flex:1,display:'flex',alignItems:'end',justifyContent:'center',gap:3,paddingTop:22}}>{s.counts.map((n,i)=><div key={i} title={`${monthLabel(s.month)}: ${Object.values(categories)[i]} — ${n}`} style={{position:'relative',width:'22%',height:'100%',minWidth:20}}><div style={{position:'absolute',bottom:0,left:2,right:2,background:colors[i],height:`${n/max*100}%`,minHeight:3}}/><span data-monthly-value style={{position:'absolute',bottom:`calc(${n/max*100}% + 3px)`,left:0,right:0,textAlign:'center',fontSize:'0.72rem',fontWeight:600,lineHeight:'16px',fontVariantNumeric:'tabular-nums'}}>{n}</span></div>)}</div><small style={{textAlign:'center',whiteSpace:'nowrap',fontSize:'0.78rem'}}>{monthLabel(s.month)}</small></div>)}</div></div>
     <details><summary>Monthly participation values</summary><div style={{overflowX:'auto'}}><table><thead><tr><th>Month</th>{Object.values(categories).map(v=><th key={v}>{v}</th>)}</tr></thead><tbody>{series.map(s=><tr key={s.month}><td>{monthLabel(s.month)}</td>{s.counts.map((n,i)=><td key={i}>{n}</td>)}</tr>)}</tbody></table></div></details>

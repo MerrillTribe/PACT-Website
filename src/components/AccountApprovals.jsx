@@ -1,3 +1,4 @@
+import {canAccessPortal} from '../lib/membershipStatus.mjs';
 import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import React, {useEffect, useMemo, useState} from 'react';
 import {collection, query, where} from 'firebase/firestore';
@@ -40,7 +41,7 @@ export default function AccountApprovals({role}) {
     return () => {stopClaims(); stopMembers();};
   }, [role]);
 
-  const sortedMembers = useMemo(() => [...members].sort((a, b) =>
+  const sortedMembers = useMemo(() => members.filter(canAccessPortal).sort((a, b) =>
     normalize(a.name || `${a.firstName} ${a.lastName}`).localeCompare(
       normalize(b.name || `${b.firstName} ${b.lastName}`)
     )), [members]);
@@ -89,7 +90,7 @@ export default function AccountApprovals({role}) {
               </select>
             </label>
             {matchedMember && <p>Selected: <strong>{matchedMember.id}</strong> — {normalize(matchedMember.name)}. Confirm identity outside the portal before approval.</p>}
-            {role === 'admin' && selectedId && (
+            {role === 'admin' && matchedMember && (
               <div>
                 <p>After verifying identity, run this on the secure administrator Mac:</p>
                 <pre style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}}>{`cd ~/Documents/pact-firebase-import && python3 approve_claim.py --uid ${claim.uid} --member-id ${selectedId} --credentials service-account.json`}</pre>

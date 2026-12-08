@@ -1,3 +1,4 @@
+import {isCurrentMember} from '../lib/membershipStatus.mjs';
 export const categories = {
   total: 'Overall Participation', net: 'Weekly Training Nets', group: 'Events, Meetings, & Exercises',
   levels: 'Certification Levels Earned', requirements: 'Certification Requirements Completed',
@@ -26,9 +27,10 @@ export function calculateLeaderboard({members,net,group,changes,training, today=
   // Count each distinct level reached within the window; never count downgrades or repeated awards twice.
   for(const c of changes){const r=rows.get(c.memberId),d=timestampDay(c.changedAt);if(!r||!d||d<annual||d>today||!Number.isInteger(c.previousLevel)||!Number.isInteger(c.newLevel)||c.previousLevel<0||c.newLevel>4)continue;for(let i=c.previousLevel+1;i<=c.newLevel;i++){const k=JSON.stringify(['level',c.memberId,i]);if(!seen.has(k)){seen.add(k);r.levels++;}}}
   for(const c of training){const r=rows.get(c.memberId),d=timestampDay(c.reviewedAt);if(!r||c.status!=='verified'||!d||d<start||d>today||typeof c.requirementId!=='string'||!c.requirementId)continue;const k=JSON.stringify(['req',c.memberId,c.requirementId]);if(!seen.has(k)){seen.add(k);r.requirements++;}}
+  const currentIds=new Set(members.filter(isCurrentMember).map(m=>m.id));
   const boards={};
   for(const k of Object.keys(categories)){
-    const sorted=[...rows.values()].filter(r=>r[k]>0).sort((a,b)=>b[k]-a[k]||a.id.localeCompare(b.id));
+    const sorted=[...rows.values()].filter(r=>currentIds.has(r.id)&&r[k]>0).sort((a,b)=>b[k]-a[k]||a.id.localeCompare(b.id));
     sorted.forEach((r,i)=>{r.ranks[k]=i&&r[k]===sorted[i-1][k]?sorted[i-1].ranks[k]:i+1;});
     const opted=sorted.filter(r=>r.label);
     boards[k]=opted.slice(0,5).map((r,i)=>({label:r.label,score:r[k],rank:opted.findIndex(x=>x[k]===r[k])+1}));
@@ -36,7 +38,7 @@ export function calculateLeaderboard({members,net,group,changes,training, today=
   // Publish only call signs, level transitions and dates, never IDs or review notes.
   const recentAdvancements=changes.flatMap(c=>{
     const r=rows.get(c.memberId),date=timestampDay(c.changedAt);
-    if(!r?.label||!date||date<annual||date>today||!Number.isInteger(c.previousLevel)||!Number.isInteger(c.newLevel)||c.previousLevel<0||c.newLevel>4||c.newLevel<=c.previousLevel)return [];
+    if(!r?.label||!currentIds.has(c.memberId)||!date||date<annual||date>today||!Number.isInteger(c.previousLevel)||!Number.isInteger(c.newLevel)||c.previousLevel<0||c.newLevel>4||c.newLevel<=c.previousLevel)return [];
     return [{label:r.label,previousLevel:c.previousLevel,newLevel:c.newLevel,date,time:c.changedAt.toDate().getTime()}];
   }).sort((a,b)=>b.time-a.time||a.label.localeCompare(b.label));
   const advancementKeys=new Set();

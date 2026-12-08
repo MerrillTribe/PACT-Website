@@ -1,3 +1,5 @@
+import {isCurrentMember,membershipStatus} from '../lib/membershipStatus.mjs';
+import {MembershipStatusPanel,MembershipStatusTag,MembershipArchiveBox} from './MembershipStatus';
 import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import {districtName, districtNumber, DISTRICT_NAMES, NEIGHBORHOODS} from '../lib/pactDistricts';
 import React, {useEffect, useMemo, useState} from 'react';
@@ -33,14 +35,17 @@ const sortByPactId = (a, b) =>
 const control = {width: '100%', padding: '0.55rem', maxWidth: '100%'};
 const cell = {padding: '0.4rem 0.35rem', verticalAlign: 'top', whiteSpace: 'normal', overflowWrap: 'anywhere', fontSize: '0.88rem'};
 
-export default function MemberRoster({newMemberFormTarget = null, 
+export default function MemberRoster({newMemberFormTarget = null, ownMemberId = null, 
   role = 'member',
   onEditLocation = () => {},
   mapContent = null,
 }) {
   const canEdit = role === 'admin' || role === 'leader';
   const canAward = role === 'admin';
-  const [members, setMembers] = useState([]);
+  const [allMembers, setMembers] = useState([]);
+  const members = useMemo(()=>allMembers.filter(isCurrentMember),[allMembers]);
+  const leaveMembers = useMemo(()=>allMembers.filter(m=>membershipStatus(m)==='leave').sort(sortByPactId),[allMembers]);
+  const archivedMembers = useMemo(()=>allMembers.filter(m=>membershipStatus(m)==='archived').sort(sortByPactId),[allMembers]);
   const [contacts,setContacts]=useState(null);
   const [contactError,setContactError]=useState('');
   useEffect(()=>{
@@ -59,7 +64,7 @@ export default function MemberRoster({newMemberFormTarget = null,
   }
   const capabilities = useTeamCapabilities(role);
   const [capabilityFilter, setCapabilityFilter] = useState('all');
-  const engagement = useMemberEngagement(members, role);
+  const engagement = useMemberEngagement(allMembers, role);
   const [engagementFilter, setEngagementFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -238,70 +243,12 @@ export default function MemberRoster({newMemberFormTarget = null,
     }
   }
 
-  const licensed = members.filter(m => Boolean(text(m.callSign)) ||
-    ['technician', 'general', 'extra', 'amateur extra'].includes(text(m.licenseType).toLowerCase())).length;
-
-  return (
-    <section aria-label="PACT leadership membership roster" style={{marginBottom: '2rem'}}>
-
-      {!loading && !error && !filtered.length && <p>No matching members.</p>}
-      {/* Membership Map */}
-      {!loading && !error && <MemberEngagement members={members} engagement={engagement}/>}
-      {mapContent}
-      <h2>Membership Roster</h2>
-      {role === "admin" && newMemberFormTarget && createPortal(<CreateMemberProfile members={members} loading={loading || !!error} onCreated={() => {}}/>, newMemberFormTarget)}
-      
-      {error && <p role="alert" style={{color: 'var(--ifm-color-danger)'}}>{error}</p>}
-      {notice && <p role="status">{notice}</p>}
-      <div style={{display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '1rem'}}>
-        <div><strong>{members.length}</strong><div>Total members</div></div>
-        <div><strong>{licensed}</strong><div>Amateur operators recorded</div></div>
-        <div><strong>{members.filter(m => certifiedLevel(m) > 0).length}</strong><div>Certified members</div></div>
-        <div><strong>{filtered.length}</strong><div>Matching filters</div></div>
-      </div>
-      <div style={{marginBottom: '1.25rem'}}>
-        <h3>Certification Levels</h3>
-        {Object.entries(LEVELS).map(([num, name]) => {
-          const count = members.filter(m => certifiedLevel(m) === Number(num)).length;
-          const percent = members.length ? count / members.length * 100 : 0;
-          const colors = ['#8793a1', '#57966d', '#3f85b5', '#22845a', '#8067bb'];
-          return <div key={num} style={{marginBottom: '0.65rem'}}>
-            <div style={{display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.9rem'}}>
-              <span>Level {num} · {name}</span>
-              <span><strong>{count}</strong> ({percent.toFixed(1)}%)</span>
-            </div>
-            <div style={{height: 14, borderRadius: 4, background: 'var(--ifm-color-emphasis-200)', overflow: 'hidden'}}>
-              <div style={{height: '100%', width: `${percent}%`, background: colors[Number(num)], borderRadius: 4}}/>
-            </div>
-          </div>;
-        })}
-      </div>
-      <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.75rem', marginBottom: '1rem'}}>
-        
-        <label>District<select style={control} value={district} onChange={e => setDistrict(e.target.value)}>
-          <option value="all">All districts</option>
-          {districts.map(v => <option key={v} value={v}>{v}</option>)}
-        </select></label>
-        <label>Certification<select style={control} value={level} onChange={e => setLevel(e.target.value)}>
-          <option value="all">All levels</option>
-          {Object.entries(LEVELS).map(([num, name]) => <option key={num} value={num}>Level {num} · {name}</option>)}
-        </select></label>
-        <label>Engagement<select style={control} disabled={!engagement.ready} value={engagementFilter} onChange={e=>setEngagementFilter(e.target.value)}><option value="all">All engagement levels</option>{statuses.map(v=><option key={v}>{v}</option>)}</select></label>
-        
-      <CapabilityFilter value={capabilityFilter} onChange={setCapabilityFilter} disabled={!capabilities.ready}/>
-      </div>
-      <div style={{marginBottom:"1rem"}}><label>Search members<input style={control} type="search" placeholder="Name, call sign, PACT ID" value={search} onChange={e => setSearch(e.target.value)}/></label></div>
-      <button type="button" disabled={loading || saving} onClick={loadMembers} style={{marginBottom: '1rem'}}>{loading ? 'Loading…' : 'Refresh roster'}</button>
-
-      {!!filtered.length && [
-        {label: 'Members with Amateur Call Signs', rows: withCallSign},
-        {label: 'Members without Amateur Call Signs', rows: withoutCallSign},
-      ].filter(group => group.rows.length).map(group => (
+  function renderGroup(group,archive=false){return (
         <div key={group.label} style={{marginBottom: '1.5rem'}}>
-          <h3>{group.label} ({group.rows.length})</h3>
+          {!archive && <h3>{group.label} ({group.rows.length})</h3>}
           <div style={{overflowX: 'auto'}}><table className="table table--striped" style={{display:'table',width:'100%',tableLayout:'fixed'}}>
         <colgroup>{[20,8,12,15,11,11,16,7].map((w,i)=><col key={i} style={{width:w+'%'}}/>)}</colgroup>
-        <thead><tr><th style={cell}>Member</th><th style={cell}>Call sign</th><th style={cell}>District</th><th style={cell}>Certification</th><th style={cell} title="Verified participation records in the last 90 days">Recent Participation</th><th style={cell}>All Time Participation</th><th style={cell}>Engagement</th><th style={cell}>Details</th></tr></thead>
+        <thead><tr><th style={cell}>Member</th><th style={cell}>Call sign</th><th style={cell}>District</th><th style={cell}>Certification</th><th style={cell} title="Verified participation records in the last 90 days">Recent Participation</th><th style={cell}>All Time Participation</th><th style={cell}>{archive ? 'Membership status' : 'Engagement'}</th><th style={cell}>Details</th></tr></thead>
         <tbody>{group.rows.map(m => <React.Fragment key={m.id}>
           <tr>
             <td style={cell}><strong>{fullName(m)}</strong><div><small>{m.id}</small></div></td>
@@ -313,7 +260,7 @@ export default function MemberRoster({newMemberFormTarget = null,
             <td style={cell}>Level {certifiedLevel(m)} · {LEVELS[certifiedLevel(m)]}</td>
             <td style={cell}>{engagement.ready ? engagement.byId[m.id]?.total ?? 0 : "—"}</td>
             <td style={cell}>{engagement.ready ? engagement.byId[m.id]?.allTime ?? 0 : "—"}</td>
-            <td style={cell}>{engagement.ready ? <EngagementTag status={engagement.byId[m.id]?.status}/> : "—"}</td>
+            <td style={cell}>{archive ? <MembershipStatusTag member={m}/> : engagement.ready ? <EngagementTag status={engagement.byId[m.id]?.status}/> : "—"}</td>
             <td style={cell}><button type="button" aria-expanded={expandedId === m.id} onClick={() => {setExpandedId(expandedId === m.id ? null : m.id); setEditingId(null);}}>{expandedId === m.id ? 'Hide' : 'View'}</button></td>
           </tr>
           {expandedId === m.id && <tr><td colSpan={8} style={cell}>
@@ -378,12 +325,13 @@ export default function MemberRoster({newMemberFormTarget = null,
                 </div>}
               </section>
               </div>
+              <MembershipStatusPanel key={m.id+membershipStatus(m)} member={m} role={role} ownMemberId={ownMemberId} onChanged={()=>{setExpandedId(null);setEditingId(null);setNotice("Membership status updated. Refresh All Statistics to republish rankings.");}}/>
               <section className="pact-member-card"><CapabilityDetails state={capabilities} memberId={m.id}/></section>
               <section className="pact-member-card pact-member-actions">
                 <h4>Member Actions</h4>
                 <div className="pact-member-action-row">
                   {canEdit && <button type="button" className="button button--primary button--sm" onClick={() => beginEdit(m)}>Edit member</button>}
-                  {role === 'admin' && <button type="button" onClick={() => onEditLocation(m.id)}>Edit Location on Map</button>}
+                  {role === 'admin' && isCurrentMember(m) && <button type="button" onClick={() => onEditLocation(m.id)}>Edit Location on Map</button>}
                   {canAward && text(m.callSign) && <button type="button" disabled={saving} onClick={() => importGuestAttendance(m)}>Import guest attendance</button>}
                 </div>
                 {!canAward && <p><small>Only administrators can change certification levels.</small></p>}
@@ -393,7 +341,72 @@ export default function MemberRoster({newMemberFormTarget = null,
         </React.Fragment>)}</tbody>
           </table></div>
         </div>
-      ))}
+  );}
+
+  const licensed = members.filter(m => Boolean(text(m.callSign)) ||
+    ['technician', 'general', 'extra', 'amateur extra'].includes(text(m.licenseType).toLowerCase())).length;
+
+  return (
+    <section aria-label="PACT leadership membership roster" style={{marginBottom: '2rem'}}>
+
+      {!loading && !error && !filtered.length && <p>No matching members.</p>}
+      {/* Membership Map */}
+      {!loading && !error && <MemberEngagement members={members} historicalMembers={allMembers} engagement={engagement}/>}
+      {mapContent}
+      <h2>Membership Roster</h2>
+      {role === "admin" && newMemberFormTarget && createPortal(<CreateMemberProfile members={allMembers} loading={loading || !!error} onCreated={() => {}}/>, newMemberFormTarget)}
+      
+      {error && <p role="alert" style={{color: 'var(--ifm-color-danger)'}}>{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+      <div style={{display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '1rem'}}>
+        <div><strong>{members.length}</strong><div>Current members</div></div>
+        <div><strong>{leaveMembers.length}</strong><div>On leave</div></div>
+        <div><strong>{archivedMembers.length}</strong><div>Archived</div></div>
+        <div><strong>{licensed}</strong><div>Amateur operators recorded</div></div>
+        <div><strong>{members.filter(m => certifiedLevel(m) > 0).length}</strong><div>Certified members</div></div>
+        <div><strong>{filtered.length}</strong><div>Matching filters</div></div>
+      </div>
+      <div style={{marginBottom: '1.25rem'}}>
+        <h3>Certification Levels</h3>
+        {Object.entries(LEVELS).map(([num, name]) => {
+          const count = members.filter(m => certifiedLevel(m) === Number(num)).length;
+          const percent = members.length ? count / members.length * 100 : 0;
+          const colors = ['#8793a1', '#57966d', '#3f85b5', '#22845a', '#8067bb'];
+          return <div key={num} style={{marginBottom: '0.65rem'}}>
+            <div style={{display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.9rem'}}>
+              <span>Level {num} · {name}</span>
+              <span><strong>{count}</strong> ({percent.toFixed(1)}%)</span>
+            </div>
+            <div style={{height: 14, borderRadius: 4, background: 'var(--ifm-color-emphasis-200)', overflow: 'hidden'}}>
+              <div style={{height: '100%', width: `${percent}%`, background: colors[Number(num)], borderRadius: 4}}/>
+            </div>
+          </div>;
+        })}
+      </div>
+      <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.75rem', marginBottom: '1rem'}}>
+        
+        <label>District<select style={control} value={district} onChange={e => setDistrict(e.target.value)}>
+          <option value="all">All districts</option>
+          {districts.map(v => <option key={v} value={v}>{v}</option>)}
+        </select></label>
+        <label>Certification<select style={control} value={level} onChange={e => setLevel(e.target.value)}>
+          <option value="all">All levels</option>
+          {Object.entries(LEVELS).map(([num, name]) => <option key={num} value={num}>Level {num} · {name}</option>)}
+        </select></label>
+        <label>Engagement<select style={control} disabled={!engagement.ready} value={engagementFilter} onChange={e=>setEngagementFilter(e.target.value)}><option value="all">All engagement levels</option>{statuses.map(v=><option key={v}>{v}</option>)}</select></label>
+        
+      <CapabilityFilter value={capabilityFilter} onChange={setCapabilityFilter} disabled={!capabilities.ready}/>
+      </div>
+      <MembershipArchiveBox title="Members on Leave" rows={leaveMembers} renderGroup={renderGroup} loading={loading} error={error}/>
+      <MembershipArchiveBox title="Membership Archive" rows={archivedMembers} renderGroup={renderGroup} loading={loading} error={error}/>
+      <div style={{marginBottom:"1rem"}}><label>Search members<input style={control} type="search" placeholder="Name, call sign, PACT ID" value={search} onChange={e => setSearch(e.target.value)}/></label></div>
+      <button type="button" disabled={loading || saving} onClick={loadMembers} style={{marginBottom: '1rem'}}>{loading ? 'Loading…' : 'Refresh roster'}</button>
+
+      {!!filtered.length && [
+        {label:'Members with Amateur Call Signs',rows:withCallSign},
+        {label:'Members without Amateur Call Signs',rows:withoutCallSign},
+      ].filter(group=>group.rows.length).map(group=>renderGroup(group))}
+
 
       {!loading && !error && <TeamCapabilities members={members} state={capabilities}/>}
     </section>

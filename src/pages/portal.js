@@ -1,3 +1,4 @@
+import {canAccessPortal,effectiveMembershipRole,membershipStatus} from '../lib/membershipStatus.mjs';
 import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import PermissionsAdministration from '../components/PermissionsAdministration';
 import PersonalReadiness from '../components/PersonalReadiness';
@@ -23,6 +24,7 @@ import {
   addDoc,
   setDoc,
   getDoc,
+  onSnapshot as firebaseSnapshot,
   query,
   where,
   serverTimestamp,
@@ -74,7 +76,9 @@ export default function Portal() {
 
   const [memberId, setMemberId] = useState(null);
   const [member, setMember] = useState(null);
-  const [role, setRole] = useState('member');
+  const [roleRecord, setRoleRecord] = useState(null);
+  const [profileAuthorized,setProfileAuthorized]=useState(false);
+  const role=effectiveMembershipRole(roleRecord,member);
 
   const [tab, setTab] = useState('training');
 
@@ -112,7 +116,8 @@ export default function Portal() {
 
         setMember(null);
         setMemberId(null);
-        setRole('member');
+        setRoleRecord(null);
+        setProfileAuthorized(false);
 
         setDiagnostics([]);
         setMessage('');
@@ -187,7 +192,7 @@ export default function Portal() {
             const assignedRole =
               adminRecord.data().role || 'member';
 
-            setRole(assignedRole);
+            setRoleRecord(adminRecord.data());
 
             console.log(
               'PACT ASSIGNED ROLE:',
@@ -277,6 +282,21 @@ export default function Portal() {
       unsubscribe();
     };
   }, []);
+
+  // Membership status and role changes are applied to existing sessions.
+  useEffect(()=>{
+    setProfileAuthorized(false);
+    if(!memberId||!user?.uid||!user.emailVerified||!db)return;
+    let live=true;
+    const stopProfile=firebaseSnapshot(doc(db,'members',memberId),{includeMetadataChanges:true},snap=>{
+      if(!live||snap.metadata.fromCache)return;
+      setMember(snap.exists()?snap.data():null);setProfileAuthorized(snap.exists());
+    },()=>{if(live){setProfileAuthorized(false);setMember(null);}});
+    const stopRole=firebaseSnapshot(doc(db,'adminUsers',user.uid),{includeMetadataChanges:true},snap=>{
+      if(live&&!snap.metadata.fromCache)setRoleRecord(snap.exists()?snap.data():null);
+    },()=>{if(live)setRoleRecord(null);});
+    return ()=>{live=false;stopProfile();stopRole();};
+  },[memberId,user?.uid,user?.emailVerified]);
 
   // ====================================================
   // LOGIN AND REGISTRATION
@@ -596,13 +616,16 @@ export default function Portal() {
 
         {/* MEMBER PROFILE CLAIM */}
 
-        {!memberId ? (
+        {memberId && (!profileAuthorized || !member || !canAccessPortal(member)) ? (
+          <section className={styles.panel}><h2>{membershipStatus(member)==='archived'?'Membership archived':'Membership access unavailable'}</h2><p>{membershipStatus(member)==='archived'?'Your historical membership records have been retained. Contact PACT leadership if you wish to restore membership.':'Waiting for an authorized membership profile. If this persists, contact PACT leadership.'}</p></section>
+        ) : !memberId ? (
           <ClaimProfile
             user={user}
             notify={setMessage}
           />
         ) : (
           <>
+            {membershipStatus(member)==='leave' && <p className={styles.notice}>Membership on leave — excluded from current membership statistics and rankings.</p>}
             {/* PORTAL NAVIGATION */}
 
             <nav
@@ -690,6 +713,7 @@ export default function Portal() {
                   key={user.uid}
                   notify={setMessage}
                   role={role}
+                  ownMemberId={memberId}
                 />
               )}
 
@@ -1403,7 +1427,7 @@ function Participation({
  // LEADERSHIP DASHBOARD
  // ======================================================
 
-function Leadership({notify, role}) {
+function Leadership({notify, role, ownMemberId}) {
   const [approvals, setApprovals] = useState([]);
   const [approvalsReady, setApprovalsReady] = useState(false);
   const [approvalsError, setApprovalsError] = useState('');
@@ -1461,7 +1485,7 @@ function Leadership({notify, role}) {
 
 
       {/* Leadership-only membership map */}
-<MemberRoster newMemberFormTarget={newMemberFormTarget}
+<MemberRoster newMemberFormTarget={newMemberFormTarget} ownMemberId={ownMemberId}
   role={role}
   onEditLocation={openLocationEditor}
   mapContent={

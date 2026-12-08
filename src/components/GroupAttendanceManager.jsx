@@ -1,5 +1,7 @@
+import {isCurrentMember} from '../lib/membershipStatus.mjs';
 import React, {useEffect, useMemo, useState} from 'react';
-import {collection, doc, getDocs, onSnapshot, query, where, runTransaction, serverTimestamp} from 'firebase/firestore';
+import {collection, doc, onSnapshot, query, where, runTransaction, serverTimestamp} from 'firebase/firestore';
+import {sharedSnapshot} from '../lib/pactSharedSnapshot';
 import {auth, db} from '../lib/pactFirebase';
 
 const ACTIVITIES = {
@@ -35,15 +37,11 @@ export default function GroupAttendanceManager({notify = () => {}}) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    let active = true;
-    getDocs(collection(db,'members')).then(s => {
-      if (active) setMembers(s.docs.map(d => ({...d.data(), id:d.id})).sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true})));
-    }).catch(e => {if(active) setError(e.message || 'Could not load member roster.');}).finally(()=>{if(active)setLoading(false);});
-    return () => {active=false;};
+    return sharedSnapshot(collection(db,'members'),s=>{setMembers(s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true})));setLoading(false);},e=>{setMembers([]);setError(e.message||'Could not load member roster.');setLoading(false);});
   }, []);
   const index = useMemo(() => {
     const map = new Map();
-    for (const m of members) for (const key of new Set([norm(m.id),norm(m.callSign)].filter(Boolean))) {
+    for (const m of members.filter(isCurrentMember)) for (const key of new Set([norm(m.id),norm(m.callSign)].filter(Boolean))) {
       map.set(key,[...(map.get(key)||[]),m.id]);
     }
     return map;
@@ -54,7 +52,7 @@ export default function GroupAttendanceManager({notify = () => {}}) {
       const found = index.get(token) || [];
       if(found.length===1) ids.add(found[0]); else if(found.length>1) ambiguous.push(token); else unknown.push(token);
     }
-    return {matches:members.filter(m=>ids.has(m.id)),unknown,ambiguous};
+    return {matches:members.filter(m=>isCurrentMember(m)&&ids.has(m.id)),unknown,ambiguous};
   },[raw,selected,index,members]);
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today() && !Number.isNaN(new Date(`${date}T12:00:00`).getTime());
   const ready = !loading && !busy && ACTIVITIES[kind]?.includes(eventName) && validDate && parsed.matches.length>0 && !parsed.unknown.length && !parsed.ambiguous.length;
@@ -102,7 +100,7 @@ export default function GroupAttendanceManager({notify = () => {}}) {
         </div>
         <label>Call signs or PACT IDs<textarea style={{...field, fontFamily: 'monospace'}} rows={7} value={raw} onChange={e=>{setRaw(e.target.value);setReport(null);}} placeholder={'One call sign or PACT ID per line, or separate with commas or spaces\nK7ABC\nKI7XYZ\nPACT-06'}/></label>
         <label>Import single-column CSV or text file<input type="file" accept=".csv,.txt,text/csv,text/plain" onChange={upload} style={field}/></label>
-        <details><summary>Choose members from roster ({selected.length} selected)</summary><div style={{maxHeight:270,overflowY:'auto',padding:'0.5rem'}}>{members.map(m=><label key={m.id} style={{display:'block',padding:'0.25rem'}}><input type="checkbox" checked={selected.includes(m.id)} onChange={e=>{setSelected(prev=>e.target.checked?[...prev,m.id]:prev.filter(id=>id!==m.id));setReport(null);}}/> {nameOf(m)} · {m.callSign || m.id}</label>)}</div></details>
+        <details><summary>Choose current members from roster ({selected.filter(id=>members.some(m=>m.id===id&&isCurrentMember(m))).length} selected)</summary><div style={{maxHeight:270,overflowY:'auto',padding:'0.5rem'}}>{members.filter(isCurrentMember).map(m=><label key={m.id} style={{display:'block',padding:'0.25rem'}}><input type="checkbox" checked={selected.includes(m.id)} onChange={e=>{setSelected(prev=>e.target.checked?[...prev,m.id]:prev.filter(id=>id!==m.id));setReport(null);}}/> {nameOf(m)} · {m.callSign || m.id}</label>)}</div></details>
         <div style={panel}><strong>{parsed.matches.length} matched participants</strong>{parsed.matches.length>0 && <div style={{maxHeight:160,overflowY:'auto'}}>{parsed.matches.map(m=><div key={m.id}>{nameOf(m)} · {m.callSign || m.id}</div>)}</div>}{parsed.unknown.length>0&&<p role="alert">Unmatched: {parsed.unknown.join(', ')}. Correct or remove these entries.</p>}{parsed.ambiguous.length>0&&<p role="alert">Ambiguous call signs: {parsed.ambiguous.join(', ')}. Use the PACT IDs instead.</p>}</div>
       </fieldset>
       <button type="submit" className="button button--primary" disabled={!ready}>{busy?'Recording attendance…':`Record verified attendance (${parsed.matches.length})`}</button>

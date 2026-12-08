@@ -32,3 +32,16 @@
 .pact-member-dashboard p:last-child{margin-bottom:0}
 @media(max-width:900px){.pact-member-dashboard .pact-member-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.pact-member-dashboard{padding:.4rem;gap:.6rem}.pact-member-dashboard .pact-member-card{padding:.75rem}.pact-member-dashboard .pact-member-cap-group{grid-template-columns:minmax(0,1fr)}.pact-member-dashboard .pact-member-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.pact-member-dashboard .pact-member-kv{flex-direction:column;gap:.12rem}}
+
+/* Membership status and archive panels */
+.pact-membership-tag{display:inline-block;border-radius:999px;padding:3px 10px;font-weight:600;font-size:.8rem;line-height:1.45;white-space:nowrap}
+.pact-membership-tag--current{background:#d5f4dd;color:#155f32}
+.pact-membership-tag--leave{background:#fff0c2;color:#744b00}
+.pact-membership-tag--archived{background:#ebedf0;color:#56616d}
+.pact-membership-archive{border:1px solid var(--ifm-color-emphasis-300);border-radius:12px;padding:1rem;margin:1rem 0;background:var(--ifm-background-surface-color)}
+.pact-membership-archive>summary{cursor:pointer;display:list-item;list-style-position:inside}
+.pact-membership-archive>summary>span{float:right;color:var(--ifm-color-emphasis-700);font-size:.85rem}
+.pact-membership-archive-body{margin-top:1rem;min-width:0}
+.pact-membership-management>details,.pact-membership-management>div{margin-top:.65rem}
+.pact-membership-management summary{cursor:pointer;font-weight:600}
+.pact-membership-history-entry{padding:.6rem 0;border-bottom:1px solid var(--ifm-color-emphasis-200);overflow-wrap:anywhere}

@@ -1,3 +1,4 @@
+import {effectiveMembershipRole,isCurrentMember} from '../lib/membershipStatus.mjs';
 import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import React, {useEffect, useState} from 'react';
 import {collection, doc, runTransaction, serverTimestamp} from 'firebase/firestore';
@@ -43,7 +44,7 @@ function PermissionsPanel() {
     const memberId = data.accountLinks[id]?.memberId;
     const member = data.members[memberId];
     const record = data.adminUsers[id];
-    return {id,memberId,linked:!!member,name:member?.name || [member?.firstName,member?.lastName].filter(Boolean).join(' ') || 'Unlinked account',call:member?.callSign || '',current:effectiveRole(record),record};
+    return {id,memberId,linked:!!member && isCurrentMember(member),name:member?.name || [member?.firstName,member?.lastName].filter(Boolean).join(' ') || 'Unlinked account',call:member?.callSign || '',current:effectiveMembershipRole(record,member),record};
   }).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id)) : [];
   const visible = rows.filter(r=>(!elevatedOnly || r.current!=='member') && [r.name,r.call,r.memberId,r.id].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   async function save(row) {
@@ -57,11 +58,11 @@ function PermissionsPanel() {
         const own = await tx.get(ownRef), target = await tx.get(targetRef);
         const link = await tx.get(doc(db,'accountLinks',row.id));
         if (effectiveRole(own.data()) !== 'admin') throw new Error('Administrator access is no longer active.');
-        if (effectiveRole(target.data()) !== row.current) throw new Error('The assigned role changed. Review the updated row before retrying.');
+        const targetMember = link.exists() ? await tx.get(doc(db,'members',link.data().memberId)) : null;
+        if (effectiveMembershipRole(target.data(),targetMember?.data()) !== row.current) throw new Error('The assigned role changed. Review the updated row before retrying.');
         if (next !== 'member') {
           if (!link.exists() || link.data().memberId !== row.memberId) throw new Error('The account link changed. Refresh and retry.');
-          const member = await tx.get(doc(db,'members',row.memberId));
-          if (!member.exists()) throw new Error('Membership profile no longer exists.');
+          if (!targetMember?.exists() || !isCurrentMember(targetMember.data())) throw new Error('Only current members may receive elevated roles.');
         }
         tx.set(targetRef,{role:next,active:next!=='member',updatedBy:uid,updatedAt:serverTimestamp()});
       });
