@@ -64,7 +64,7 @@ After submitting your application, a PACT membership coordinator will review it 
     <summary>Do I have what it takes to join PACT?</summary>
     <div className="pact-join-faq-answer">
       <p>
-        Any Provo residents, who are above the age of 18, and are interested in supporting emergency communications in Provo may apply. Amateur radio experience is helpful, but it is not required to get started.
+        Any Provo residents, 18 years of age or older, and are interested in supporting emergency communications in Provo may apply. Amateur radio experience is helpful, but it is not required to get started.
       </p>
     </div>
   </PlainDetails>
