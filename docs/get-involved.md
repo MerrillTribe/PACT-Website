@@ -3,7 +3,17 @@ sidebar_position: 1
 title: Get Involved
 ---
 
-import {Mail, ClipboardList, ArrowRight} from 'lucide-react';
+import {
+  Mail,
+  ClipboardList,
+  ArrowRight,
+  HeartHandshake,
+  Radio,
+  ShieldCheck,
+  Users,
+  ClipboardCheck,
+  Award
+} from 'lucide-react';
 
 export const PlainDetails = 'details';
 
@@ -43,6 +53,74 @@ The Provo Auxiliary Communications Team (PACT) is made up of local volunteers wh
   </p>
 </div>
 
+## Why Join PACT?
+
+Whether you are an experienced radio operator or just getting started, PACT offers opportunities to serve, develop your skills, and be part of a team with a shared purpose.
+
+<div className="pact-join-benefits-grid">
+
+  <div className="pact-join-benefit-card">
+    <div className="pact-join-benefit-icon">
+      <HeartHandshake size={28} strokeWidth={1.8} aria-hidden="true" />
+    </div>
+    <h3>Serve Your Community</h3>
+    <p>
+      Make a meaningful contribution to Provo's emergency preparedness and response capabilities.
+    </p>
+  </div>
+
+  <div className="pact-join-benefit-card">
+    <div className="pact-join-benefit-icon">
+      <Radio size={28} strokeWidth={1.8} aria-hidden="true" />
+    </div>
+    <h3>Develop Technical Skills</h3>
+    <p>
+      Expand your knowledge of radio systems, antennas, digital communications, and emergency communication procedures.
+    </p>
+  </div>
+
+  <div className="pact-join-benefit-card">
+    <div className="pact-join-benefit-icon">
+      <ShieldCheck size={28} strokeWidth={1.8} aria-hidden="true" />
+    </div>
+    <h3>Strengthen Personal Preparedness</h3>
+    <p>
+      Develop practical skills and confidence that can benefit you, your family, and your community during emergencies.
+    </p>
+  </div>
+
+  <div className="pact-join-benefit-card">
+    <div className="pact-join-benefit-icon">
+      <Users size={28} strokeWidth={1.8} aria-hidden="true" />
+    </div>
+    <h3>Be Part of a Team</h3>
+    <p>
+      Build relationships with fellow radio operators who share an interest in communications, preparedness, and community service.
+    </p>
+  </div>
+
+  <div className="pact-join-benefit-card">
+    <div className="pact-join-benefit-icon">
+      <ClipboardCheck size={28} strokeWidth={1.8} aria-hidden="true" />
+    </div>
+    <h3>Gain Practical Experience</h3>
+    <p>
+      Put your skills and equipment to use through training exercises, simulated emergency deployments, and community events.
+    </p>
+  </div>
+
+  <div className="pact-join-benefit-card">
+    <div className="pact-join-benefit-icon">
+      <Award size={28} strokeWidth={1.8} aria-hidden="true" />
+    </div>
+    <h3>Grow and Advance</h3>
+    <p>
+      Progress through certification levels, take on meaningful responsibilities, and pursue opportunities for leadership and specialized training.
+    </p>
+  </div>
+
+</div>
+
 ## Who Should Join
 
 PACT may be a good fit if you:
@@ -54,7 +132,7 @@ PACT may be a good fit if you:
 
 ## What to Expect
 
-After submitting your application, a PACT membership coordinator will review it and contact you with next steps. New members are encouraged to begin participating in [**weekly training nets**](/docs/training/weekly-training-net), join the PACT Telegram group, and work toward completing [**certification levels**](/docs/training/certification).
+After submitting your application, a PACT membership coordinator will contact you with next steps. New members are encouraged to begin participating in [**weekly training nets**](/docs/training/weekly-training-net), join the PACT Telegram group, and work toward completing [**certification levels**](/docs/training/certification).
 
 ## Frequently Asked Questions
 
@@ -64,7 +142,7 @@ After submitting your application, a PACT membership coordinator will review it 
     <summary>Do I have what it takes to join PACT?</summary>
     <div className="pact-join-faq-answer">
       <p>
-        Any Provo residents, 18 years of age or older, and are interested in supporting emergency communications in Provo may apply. Amateur radio experience is helpful, but it is not required to get started.
+        Any Provo resident who is 18 years of age or older and interested in supporting emergency communications in Provo may apply. Amateur radio experience is helpful, but it is not required to get started.
       </p>
     </div>
   </PlainDetails>
