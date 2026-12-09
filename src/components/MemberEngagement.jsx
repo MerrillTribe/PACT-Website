@@ -85,7 +85,7 @@ export default function MemberEngagement({members,historicalMembers=members,enga
   const max=Math.max(1,...series.flatMap(s=>s.counts));
   const districts=[1,2,3,4,5,'Unassigned'].map(d=>{const rows=members.filter(m=>{const v=districtNumber(m.district);return d==='Unassigned'?!v:v===d;});return {d,n:rows.length,a:rows.filter(m=>byId[m.id].total>0).length};});
   return <section style={panel} aria-label="Member engagement">
-    <h2>Member Engagement</h2><p>Last 90 days and lifetime history · Verified attendance only</p><p><small>{history?`Recent attendance is live. Attendance before ${history.cutoff} uses historical statistics refreshed ${history.today}. Refresh all statistics after backdated changes or guest transfers.`:"Full live attendance history (no applicable published historical summary)."}</small></p>
+    <h2>Member Engagement</h2><p>Last 90 days and lifetime history · Verified attendance only</p>
     <div style={{display:'flex',flexWrap:'wrap',gap:'2rem',marginBottom:'1rem'}}>{[['Total members',total],['Participating members',active],['Participation rate',total?`${percent(active,total)}%`:'—']].map(([label,n])=><div key={label}><strong style={{fontSize:'1.5rem'}}>{n}</strong><div>{label}</div></div>)}</div>
     <div style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:'1.5rem'}}>
       <svg viewBox="0 0 340 252" width="340" height="252" role="img" aria-label="Engagement breakdown by category" style={{maxWidth:'100%',height:'auto',flexShrink:0}}>
@@ -130,6 +130,6 @@ export default function MemberEngagement({members,historicalMembers=members,enga
     <details><summary>Monthly participation values</summary><div style={{overflowX:'auto'}}><table><thead><tr><th>Month</th>{Object.values(categories).map(v=><th key={v}>{v}</th>)}</tr></thead><tbody>{series.map(s=><tr key={s.month}><td>{monthLabel(s.month)}</td>{s.counts.map((n,i)=><td key={i}>{n}</td>)}</tr>)}</tbody></table></div></details>
     <hr/><h3>Participation by District</h3><p><small>Members with at least one verified activity in the last 90 days.</small></p>
     {districts.filter(x=>x.d!=='Unassigned'||x.n).map(x=><div key={x.d} style={{marginBottom:10}}><div style={{display:'flex',justifyContent:'space-between'}}><span>{x.d==='Unassigned'?x.d:districtName(x.d)}</span><strong>{x.a}/{x.n} · {x.n?`${percent(x.a,x.n)}%`:'—'}</strong></div><div style={{height:9,background:'var(--ifm-color-emphasis-200)',borderRadius:6}}><div style={{height:9,width:`${percent(x.a,x.n)}%`,background:'#3478b8',borderRadius:6}}/></div></div>)}
-    <small>Only attendance recorded in the portal is reflected. Zero records do not establish inactivity; historical records may be incomplete.</small>
+    
   </section>;
 }

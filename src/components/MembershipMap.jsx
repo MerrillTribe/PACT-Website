@@ -196,8 +196,7 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
       
       <div role="status" style={{padding: '0.8rem 1rem', border: '1px solid var(--ifm-color-emphasis-300)', borderRadius: 8, marginBottom: 12}}>
         {!dataReady ? <strong>{Object.values(readErrors).some(Boolean) ? 'Location statistics unavailable' : 'Loading membership locations…'}</strong> : <>
-          <strong>{sortedIds.length} members · {mappedCount} pins placed · {pendingIds.length} unconfirmed</strong>
-          <div>{awaitingPins} awaiting pin placement · {noAddress} without a saved address</div>
+          <strong>{sortedIds.length} members · {mappedCount} mapped · {awaitingPins} awaiting pin placement · {noAddress} without a saved address</strong>
         </>}
       </div>
       {Object.entries(readErrors).filter(([,value]) => value).map(([key,value]) => <p key={key} role="alert" style={{color:'var(--ifm-color-danger)'}}>{value}</p>)}

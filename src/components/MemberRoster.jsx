@@ -400,12 +400,12 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
       {error && <p role="alert" style={{color: 'var(--ifm-color-danger)'}}>{error}</p>}
       {notice && <p role="status">{notice}</p>}
       <div style={{display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '1rem'}}>
-        <div><strong>{members.length}</strong><div>Current members</div></div>
-        <div><strong>{leaveMembers.length}</strong><div>On leave</div></div>
-        <div><strong>{archivedMembers.length}</strong><div>Archived</div></div>
-        <div><strong>{licensed}</strong><div>Amateur operators recorded</div></div>
-        <div><strong>{members.filter(m => certifiedLevel(m) > 0).length}</strong><div>Certified members</div></div>
-        <div><strong>{filtered.length}</strong><div>Matching filters</div></div>
+        <div><strong style={{fontSize: "2rem", lineHeight: 1.2, display: "block", fontVariantNumeric: "tabular-nums", marginBottom: "0.25rem"}}>{members.length}</strong><div>Current members</div></div>
+        <div><strong style={{fontSize: "2rem", lineHeight: 1.2, display: "block", fontVariantNumeric: "tabular-nums", marginBottom: "0.25rem"}}>{leaveMembers.length}</strong><div>On leave</div></div>
+        <div><strong style={{fontSize: "2rem", lineHeight: 1.2, display: "block", fontVariantNumeric: "tabular-nums", marginBottom: "0.25rem"}}>{archivedMembers.length}</strong><div>Archived</div></div>
+        <div><strong style={{fontSize: "2rem", lineHeight: 1.2, display: "block", fontVariantNumeric: "tabular-nums", marginBottom: "0.25rem"}}>{licensed}</strong><div>Amateur operators recorded</div></div>
+        <div><strong style={{fontSize: "2rem", lineHeight: 1.2, display: "block", fontVariantNumeric: "tabular-nums", marginBottom: "0.25rem"}}>{members.filter(m => certifiedLevel(m) > 0).length}</strong><div>Certified members</div></div>
+        <div><strong style={{fontSize: "2rem", lineHeight: 1.2, display: "block", fontVariantNumeric: "tabular-nums", marginBottom: "0.25rem"}}>{filtered.length}</strong><div>Matching filters</div></div>
       </div>
       <div style={{marginBottom: '1.25rem'}}>
         <h3>Certification Levels</h3>
