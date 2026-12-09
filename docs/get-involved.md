@@ -7,12 +7,12 @@ import {
   Mail,
   ClipboardList,
   ArrowRight,
-  HeartHandshake,
-  Radio,
-  ShieldCheck,
+  Target,
   Users,
-  ClipboardCheck,
-  Award
+  TrendingUp,
+  Handshake,
+  Award,
+  Smile
 } from 'lucide-react';
 
 export const PlainDetails = 'details';
@@ -55,15 +55,15 @@ The Provo Auxiliary Communications Team (PACT) is made up of local volunteers wh
 
 ## Why Join PACT?
 
-Whether you are an experienced radio operator or just getting started, PACT offers opportunities to serve, develop your skills, and be part of a team with a shared purpose.
+Whether you are an experienced radio operator or just getting started, PACT provides opportunities to serve, develop your capabilities, and become part of a team with a shared purpose.
 
 <div className="pact-join-benefits-grid">
 
   <div className="pact-join-benefit-card">
     <div className="pact-join-benefit-icon">
-      <HeartHandshake size={28} strokeWidth={1.8} aria-hidden="true" />
+      <Target size={28} strokeWidth={1.8} aria-hidden="true" />
     </div>
-    <h3>Serve Your Community</h3>
+    <h3>Purpose</h3>
     <p>
       Make a meaningful contribution to Provo's emergency preparedness and response capabilities.
     </p>
@@ -71,41 +71,31 @@ Whether you are an experienced radio operator or just getting started, PACT offe
 
   <div className="pact-join-benefit-card">
     <div className="pact-join-benefit-icon">
-      <Radio size={28} strokeWidth={1.8} aria-hidden="true" />
-    </div>
-    <h3>Develop Technical Skills</h3>
-    <p>
-      Expand your knowledge of radio systems, antennas, digital communications, and emergency communication procedures.
-    </p>
-  </div>
-
-  <div className="pact-join-benefit-card">
-    <div className="pact-join-benefit-icon">
-      <ShieldCheck size={28} strokeWidth={1.8} aria-hidden="true" />
-    </div>
-    <h3>Strengthen Personal Preparedness</h3>
-    <p>
-      Develop practical skills and confidence that can benefit you, your family, and your community during emergencies.
-    </p>
-  </div>
-
-  <div className="pact-join-benefit-card">
-    <div className="pact-join-benefit-icon">
       <Users size={28} strokeWidth={1.8} aria-hidden="true" />
     </div>
-    <h3>Be Part of a Team</h3>
+    <h3>Belonging</h3>
     <p>
-      Build relationships with fellow radio operators who share an interest in communications, preparedness, and community service.
+      Build friendships, share knowledge, and become part of a team with common interests and goals.
     </p>
   </div>
 
   <div className="pact-join-benefit-card">
     <div className="pact-join-benefit-icon">
-      <ClipboardCheck size={28} strokeWidth={1.8} aria-hidden="true" />
+      <TrendingUp size={28} strokeWidth={1.8} aria-hidden="true" />
     </div>
-    <h3>Gain Practical Experience</h3>
+    <h3>Growth</h3>
     <p>
-      Put your skills and equipment to use through training exercises, simulated emergency deployments, and community events.
+      Develop technical skills, gain practical experience in emergency communications, and strengthen your personal preparedness.
+    </p>
+  </div>
+
+  <div className="pact-join-benefit-card">
+    <div className="pact-join-benefit-icon">
+      <Handshake size={28} strokeWidth={1.8} aria-hidden="true" />
+    </div>
+    <h3>Responsibility</h3>
+    <p>
+      Take on meaningful roles and put your knowledge, skills, and equipment to use in service of your community.
     </p>
   </div>
 
@@ -113,9 +103,19 @@ Whether you are an experienced radio operator or just getting started, PACT offe
     <div className="pact-join-benefit-icon">
       <Award size={28} strokeWidth={1.8} aria-hidden="true" />
     </div>
-    <h3>Grow and Advance</h3>
+    <h3>Recognition</h3>
     <p>
-      Progress through certification levels, take on meaningful responsibilities, and pursue opportunities for leadership and specialized training.
+      Achieve certification milestones and receive recognition for your accomplishments and contributions.
+    </p>
+  </div>
+
+  <div className="pact-join-benefit-card">
+    <div className="pact-join-benefit-icon">
+      <Smile size={28} strokeWidth={1.8} aria-hidden="true" />
+    </div>
+    <h3>Enjoyment</h3>
+    <p>
+      Explore radio technology, participate in hands-on exercises and community events, and enjoy working alongside fellow radio operators.
     </p>
   </div>
 
