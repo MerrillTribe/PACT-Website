@@ -17,6 +17,16 @@ function todayLocal() {
     String(date.getDate()).padStart(2, '0')].join('-');
 }
 
+function recentNetDates() {
+  const today = new Date(); today.setHours(12,0,0,0);
+  const dates = [];
+  for (let i=0;i<90;i++) {
+    const d = new Date(today); d.setDate(d.getDate()-i);
+    if (d.getDay()===3) dates.push([d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'));
+  }
+  return dates;
+}
+
 function normalize(value) {
   return String(value || '').trim().toUpperCase();
 }
@@ -92,6 +102,60 @@ export default function NetAttendanceManager({notify, active = true}) {
     );
   }, [date, active]);
 
+  const [history, setHistory] = useState([]);
+  const [statuses, setStatuses] = useState([]);
+  const [historyReady, setHistoryReady] = useState(false);
+  const [statusesReady, setStatusesReady] = useState(false);
+  const [historyError, setHistoryError] = useState('');
+  const [statusError, setStatusError] = useState('');
+  const [selectedStatus, setSelectedStatus] = useState(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+  const netDates = recentNetDates();
+  const firstDate = netDates[netDates.length-1];
+  const lastDate = netDates[0];
+  useEffect(() => {
+    setHistoryReady(false); setStatusesReady(false);
+    if (!active || !db) return;
+    setHistoryError(''); setStatusError('');
+    const a = onSnapshot(query(collection(db,'netAttendance'),where('date','>=',firstDate),where('date','<=',lastDate)),
+      snap=>{setHistory(snap.docs.map(d=>d.data()));setHistoryReady(true);setHistoryError('');},
+      e=>{setHistoryReady(false);setHistoryError(e.message);});
+    const b = onSnapshot(query(collection(db,'netSessionStatus'),where('date','>=',firstDate),where('date','<=',lastDate)),
+      snap=>{setStatuses(snap.docs.map(d=>d.data()));setStatusesReady(true);setStatusError('');},
+      e=>{setStatusesReady(false);setStatusError(e.message);});
+    return ()=>{a();b();};
+  },[active,firstDate,lastDate]);
+  useEffect(()=>{
+    setSelectedStatus(null); setCancelError('');
+    if (!active || !db || !date) return;
+    return onSnapshot(doc(db,'netSessionStatus',date),snap=>{
+      setSelectedStatus({date,cancelled:snap.exists() && snap.data().cancelled===true,reason:snap.exists()?snap.data().reason:''});setCancelError('');
+    },e=>{setSelectedStatus(null);setCancelError(e.message);});
+  },[active,date]);
+  const statusKnown=selectedStatus?.date===date;
+  const cancelled=statusKnown && selectedStatus.cancelled;
+  const rows=netDates.map(d=>{
+    const records=history.filter(r=>r.date===d && r.verified===true);
+    const guests=records.filter(r=>r.attendeeType==='guest').length;
+    const cancellation=statuses.find(r=>r.date===d && r.cancelled===true);
+    return {date:d,guests,members:records.length-guests,total:records.length,cancellation};
+  });
+  async function changeCancellation() {
+    if (!statusKnown || busy || cancelBusy || entriesLoading || entriesError || !dateValid || !auth?.currentUser) return;
+    if (!cancelled && entries.length) return;
+    if (new Date(date+'T12:00:00').getDay()!==3) return;
+    const reason=cancelled?'':window.prompt('Cancellation reason (optional):','');
+    if (reason===null) return;
+    if (!window.confirm(cancelled?'Undo cancellation for '+date+'?':'Mark '+date+' as cancelled?')) return;
+    setCancelBusy(true);setCancelError('');
+    try {
+      await setDoc(doc(db,'netSessionStatus',date),{date,cancelled:!cancelled,reason:reason.trim().slice(0,300),updatedBy:auth.currentUser.uid,updatedAt:serverTimestamp()});
+      notify?.(cancelled?'Cancellation removed.':'Net marked cancelled.');
+    } catch(e) {setCancelError(e.message || 'Unable to update cancellation.');}
+    finally {setCancelBusy(false);}
+  }
+
   const calls = useMemo(() => parseCalls(rawCalls), [rawCalls]);
   const chosenController = normalize(netControlCall);
 
@@ -144,7 +208,7 @@ export default function NetAttendanceManager({notify, active = true}) {
 
   async function recordAll(event) {
     event.preventDefault();
-    if (busy || rosterLoading || entriesLoading || rosterError || entriesError || !dateValid) return;
+    if (!statusKnown || cancelled || cancelBusy || busy || rosterLoading || entriesLoading || rosterError || entriesError || !dateValid) return;
     if (!controllerValid) {
       setResults({saved: [], skipped: [], failed: [], error: 'The Net Control call sign must appear in the list and cannot be ambiguous or invalid.'});
       return;
@@ -210,8 +274,10 @@ export default function NetAttendanceManager({notify, active = true}) {
         <form onSubmit={recordAll} style={{display: 'grid', gap: '1rem'}}>
           <label>Net date
             <input type="date" required max={todayLocal()} value={date}
-              onChange={event => {setDate(event.target.value); setResults(null);}} style={field} />
+              disabled={busy || cancelBusy} onChange={event => {setDate(event.target.value); setResults(null);}} style={field} />
           </label>
+          {cancelled && <p role="status">This net is cancelled. Undo the cancellation before recording check-ins.</p>}
+          {cancelError && <p role="alert">{cancelError}</p>}
           <label>Call signs
             <textarea rows={7} value={rawCalls} placeholder={'One call sign per line, or separate with commas or spaces\nK3BYU\nK7ABC\nKI7XYZ'}
               onChange={event => {setRawCalls(event.target.value); setResults(null);}}
@@ -250,7 +316,7 @@ export default function NetAttendanceManager({notify, active = true}) {
           )}
 
           <button type="submit" className="button button--primary"
-            disabled={busy || rosterLoading || entriesLoading || !!rosterError || !!entriesError || !dateValid || !controllerValid || ready.length === 0}>
+            disabled={!statusKnown || cancelled || cancelBusy || busy || rosterLoading || entriesLoading || !!rosterError || !!entriesError || !dateValid || !controllerValid || ready.length === 0}>
             {busy ? 'Recording check-ins…' : `Record ${ready.length} check-in${ready.length === 1 ? '' : 's'}`}
           </button>
         </form>
@@ -264,7 +330,27 @@ export default function NetAttendanceManager({notify, active = true}) {
       </div>
 
       <div style={panel}>
+        <h2>Recorded Participation</h2>
+        <p>Weekly Training Nets — Last 90 Days</p>
+        {historyError || statusError ? <p role="alert">Unable to load net history: {historyError || statusError}</p> : !historyReady || !statusesReady ? <p>Loading net history…</p> : <>
+          <p><strong>{rows.length}</strong> scheduled · <strong>{rows.filter(r=>r.total && !r.cancellation).length}</strong> recorded · <strong>{rows.filter(r=>!r.total && !r.cancellation).length}</strong> not recorded · <strong>{rows.filter(r=>r.cancellation && !r.total).length}</strong> cancelled{rows.some(r=>r.total && r.cancellation) && <> · <strong>{rows.filter(r=>r.total && r.cancellation).length}</strong> need review</>}</p>
+          <div style={{overflowX:'auto'}}><table style={{width:'100%'}}>
+            <thead><tr><th>Net date</th><th>Members</th><th>Guests</th><th>Total</th><th>Status</th></tr></thead>
+            <tbody>{rows.map(r=>{
+              const conflict=r.cancellation && r.total;
+              const label=conflict?'Needs review':r.cancellation?'Cancelled':r.total?'Recorded':'Not Recorded';
+              const colors=conflict?['#fff0c2','#744b00']:r.cancellation?['#ebedf0','#56616d']:r.total?['#d5f4dd','#155f32']:['#f9d9dc','#98212d'];
+              return <tr key={r.date}><td><button type="button" className="button button--sm button--secondary" disabled={busy || cancelBusy} aria-pressed={date===r.date} onClick={()=>{setDate(r.date);setResults(null);}}>{r.date}</button></td><td>{r.members}</td><td>{r.guests}</td><td>{r.total}</td><td><span style={{display:'inline-block',borderRadius:999,padding:'3px 9px',fontSize:'.8rem',fontWeight:600,background:colors[0],color:colors[1]}}>{label}</span>{r.cancellation?.reason && <div><small>{r.cancellation.reason}</small></div>}</td></tr>;
+            })}</tbody>
+          </table></div>
+          <small>Select a net date to review its check-ins below. A cancelled net is not an unrecorded net.</small>
+        </>}
+      </div>
+      <div style={panel}>
         <h2>Recorded Check-ins — {date}</h2>
+        {statusKnown && cancelled && <p><strong>Cancelled</strong>{selectedStatus.reason ? ` — ${selectedStatus.reason}` : ''}</p>}
+        {statusKnown && cancelled && entries.length>0 && !entriesLoading && <p role="alert">Attendance exists for this cancelled net. Undo cancellation to resolve the conflict.</p>}
+        <button type="button" className="button button--sm button--secondary" style={{marginBottom:'.75rem'}} disabled={!statusKnown || busy || cancelBusy || entriesLoading || !!entriesError || !dateValid || new Date(date+'T12:00:00').getDay()!==3 || (!cancelled && entries.length>0)} onClick={changeCancellation}>{cancelled?'Undo cancellation':'Mark net as cancelled'}</button>
         <p>{entries.filter(item => item.attendeeType !== 'guest').length} PACT members · {entries.filter(item => item.attendeeType === 'guest').length} guests · {entries.length} total</p>
         {entriesLoading ? <p>Loading…</p> : entriesError ? <p role="alert">{entriesError}</p> : entries.length === 0
           ? <p>No check-ins recorded for this net.</p>
