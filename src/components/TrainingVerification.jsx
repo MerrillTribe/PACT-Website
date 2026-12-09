@@ -171,6 +171,7 @@ export function TrainingProgress({memberId, currentLevel = 0}) {
             <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.35rem'}}>
               <strong>Level {item.level} — {item.name}</strong>
               <span style={{fontSize: '0.9rem'}}>{loading ? 'Loading…' : `${item.done} / ${item.total} · ${item.percentage}%${item.pending ? ` · ${item.pending} pending` : ""}`}</span>
+              {!loading&&!error&&item.level===level+1&&item.total>0&&item.done===item.total&&<span className="pact-request-status pact-request-status--verified">Tracked requirements complete — pending certification award</span>}
             </div>
             <div
               role="progressbar"

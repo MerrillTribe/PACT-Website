@@ -1,4 +1,5 @@
 import {isCurrentMember} from '../lib/membershipStatus.mjs';
+import {recentAwardRecognitions} from '../lib/certificationDates.mjs';
 export const categories = {
   total: 'Overall Participation', net: 'Weekly Training Nets', group: 'Events, Meetings, & Exercises',
   levels: 'Certification Levels Earned', requirements: 'Certification Requirements Completed',
@@ -10,7 +11,7 @@ export function localDay(date = new Date()) {
 function dayShift(day,n) {const d=new Date(day+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
 function validDay(s) {return typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s;}
 function timestampDay(t) {try {const d=t?.toDate?.();return d && Number.isFinite(d.getTime())?localDay(d):null;}catch{return null;}}
-export function calculateLeaderboard({members,net,group,changes,training, today=localDay()}) {
+export function calculateLeaderboard({members,net,group,changes,training,awards=[], today=localDay()}) {
   const start=dayShift(today,-89), parts=today.split('-').map(Number), year=parts[0]-1, month=parts[1], day=Math.min(parts[2],new Date(Date.UTC(year,month,0)).getUTCDate());
   const annual=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
   const rows=new Map(members.map(m=>[m.id,{id:m.id,label:String(m.callSign||'').trim().toUpperCase(),total:0,net:0,event:0,interface:0,exercise:0,group:0,levels:0,requirements:0,ranks:{},lifetime:{net:0,event:0,interface:0,exercise:0,total:0,netControl:0}}]));
@@ -35,18 +36,8 @@ export function calculateLeaderboard({members,net,group,changes,training, today=
     const opted=sorted.filter(r=>r.label);
     boards[k]=opted.slice(0,5).map((r,i)=>({label:r.label,score:r[k],rank:opted.findIndex(x=>x[k]===r[k])+1}));
   }
-  // Publish only call signs, level transitions and dates, never IDs or review notes.
-  const recentAdvancements=changes.flatMap(c=>{
-    const r=rows.get(c.memberId),date=timestampDay(c.changedAt);
-    if(!r?.label||!currentIds.has(c.memberId)||!date||date<annual||date>today||!Number.isInteger(c.previousLevel)||!Number.isInteger(c.newLevel)||c.previousLevel<0||c.newLevel>4||c.newLevel<=c.previousLevel)return [];
-    return [{label:r.label,previousLevel:c.previousLevel,newLevel:c.newLevel,date,time:c.changedAt.toDate().getTime()}];
-  }).sort((a,b)=>b.time-a.time||a.label.localeCompare(b.label));
-  const advancementKeys=new Set();
-  boards.recentAdvancements=recentAdvancements.filter(r=>{
-    const key=JSON.stringify([r.label,r.previousLevel,r.newLevel,r.date]);
-    if(advancementKeys.has(key))return false;
-    advancementKeys.add(key);return true;
-  }).slice(0,5).map(({time,...r})=>r);
+  // Only explicitly recorded award dates qualify; changedAt is an audit timestamp, not an award date.
+  boards.recentAdvancements=recentAwardRecognitions({members,awards,today,annual,currentIds});
   const personal=[...rows.values()].map(({label,...r})=>r);
   return {boards,personal,today,start,annual};
 }

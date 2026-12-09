@@ -14,11 +14,12 @@ import {
   runTransaction,
   serverTimestamp,
   updateDoc,
-  writeBatch,
 } from 'firebase/firestore';
 import {auth, db} from '../lib/pactFirebase';
 import {useTeamCapabilities, TeamCapabilities, CapabilityFilter, CapabilityDetails, matchesCapability} from './MemberCapabilities';
 import MemberEngagement, {useMemberEngagement, EngagementDetails, statuses, EngagementTag} from './MemberEngagement';
+import CertificationHistory,{loadCertificationDates,writeCertificationDate} from './CertificationHistory';
+import {certificationDay,validAwardDate,awardDateError} from '../lib/certificationDates.mjs';
 
 const LEVELS = {0: 'Not Certified', 1: 'Participant', 2: 'Support', 3: 'Independent', 4: 'Leader'};
 const fields = ['firstName', 'lastName', 'callSign', 'gmrsCallSign', 'district', 'neighborhood', 'licenseType'];
@@ -76,6 +77,15 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
   const [editingId, setEditingId] = useState(null);
   const [draft, setDraft] = useState({});
   const [reason, setReason] = useState('');
+  const [awardHistory,setAwardHistory]=useState(null);
+  const [awardDateDraft,setAwardDateDraft]=useState({});
+  useEffect(()=>{
+    if(!canAward||!editingId)return;
+    let live=true;setAwardHistory({memberId:editingId,loading:true});
+    loadCertificationDates(editingId).then(result=>{if(live)setAwardHistory({memberId:editingId,...result});},e=>{if(live)setAwardHistory({memberId:editingId,error:e.message||'Unable to load award dates.'});});
+    return ()=>{live=false;};
+  },[canAward,editingId]);
+  const dateForLevel=n=>awardDateDraft[n]??(awardHistory?.byLevel?.[n]?.awardedOn||certificationDay());
   const [saving, setSaving] = useState(false);
 
   // PACT call sign history
@@ -158,6 +168,7 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
     setExpandedId(m.id);
     setEditingId(m.id);
     setDraft(Object.fromEntries(fields.map(k => [k, text(m[k])]).concat([['certificationLevel', certifiedLevel(m)]])));
+    setAwardHistory(null);setAwardDateDraft({});
     setReason('');
   }
 
@@ -197,6 +208,15 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
       setError('Enter a certification reason (at least 8 characters).');
       return;
     }
+    const advancing = newLevel > oldLevel;
+    const awardOn = advancing ? dateForLevel(newLevel) : '';
+    if(advancing){
+      if(awardHistory?.memberId!==m.id||!awardHistory.byLevel){setError('Award dates must load before recording a certification advancement.');return;}
+      if(!validAwardDate(awardOn)){setError('Enter a valid certification award date that is not in the future.');return;}
+      const known=Object.fromEntries(Object.entries(awardHistory.byLevel).map(([n,a])=>[n,a.awardedOn]));
+      const problem=awardDateError({...known,[newLevel]:awardOn});
+      if(problem){setError(problem);return;}
+    }
     const changed = fields.some(k => text(m[k]) !== data[k]) || levelChanged;
     if (!changed) {
       setEditingId(null);
@@ -213,7 +233,18 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
         if (fresh.docs.some(d=>d.id!==m.id && text(d.data().callSign).toUpperCase()===data.callSign)) throw new Error('This call sign is already assigned to another member.');
       }
       if (levelChanged || callChanged) {
-        const batch = writeBatch(db);
+        // Compare the award date audit before saving; preserve an existing date unless explicitly changed.
+        let priorAward=null;
+        if(advancing){
+          const freshDates=await loadCertificationDates(m.id);
+          priorAward=freshDates.byLevel[newLevel];
+          if((priorAward?.id||'')!==(awardHistory.byLevel[newLevel]?.id||''))throw new Error('Award date changed since this form opened. Cancel and reopen before saving.');
+          const problem=awardDateError({...Object.fromEntries(Object.entries(freshDates.byLevel).map(([n,a])=>[n,a.awardedOn])),[newLevel]:awardOn});
+          if(problem)throw new Error(problem);
+        }
+        await runTransaction(db,async batch=>{
+        const current=await batch.get(doc(db,'members',m.id));
+        if(!current.exists()||certifiedLevel(current.data())!==oldLevel||text(current.data().callSign)!==text(m.callSign))throw new Error('Member certification or call sign changed. Reopen the profile and try again.');
         batch.update(doc(db, 'members', m.id), {...data, certificationLevel: newLevel});
         if (callChanged) batch.set(doc(collection(db,'callSignChanges')), {
           memberId:m.id, previousCallSign:text(m.callSign), newCallSign:data.callSign,
@@ -228,14 +259,17 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
           changedBy: auth.currentUser.uid,
           changedAt: serverTimestamp(),
         });
-        await batch.commit();
+        if(advancing&&priorAward?.awardedOn!==awardOn)writeCertificationDate(batch,{
+          memberId:m.id,level:newLevel,previousLevel:priorAward?.previousLevel??oldLevel,awardedOn:awardOn,source:'award',
+        });
+        });
       } else {
         await updateDoc(doc(db, 'members', m.id), data);
       }
       setEditingId(null);
       setReason('');
       setCallHistory(null);
-      setNotice(callChanged ? 'Call sign updated. Historical attendance preserved. Refresh All Statistics to update published rankings.' : '');
+      setNotice(levelChanged ? 'Certification updated. Refresh All Statistics to publish recent awards.' : callChanged ? 'Call sign updated. Historical attendance preserved. Refresh All Statistics to update published rankings.' : '');
     } catch (err) {
       setError(`Unable to save: ${err?.message || 'Unknown error'}`);
     } finally {
@@ -277,6 +311,12 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
                     {Object.entries(LEVELS).map(([num, name]) => <option key={num} value={num}>Level {num} · {name}</option>)}
                   </select>
                 </label>
+                {Number(draft.certificationLevel)>certifiedLevel(m)&&<div style={{marginTop:'.7rem'}}>
+                  {awardHistory?.error?<p role="alert">Award dates: {awardHistory.error}. Cancel and reopen to retry.</p>:awardHistory?.memberId!==m.id||!awardHistory?.byLevel?<p>Loading award dates…</p>:<label>Certification award date (required)
+                    <input type="date" style={control} max={certificationDay()} value={dateForLevel(Number(draft.certificationLevel))} onChange={e=>setAwardDateDraft(old=>({...old,[Number(draft.certificationLevel)]:e.target.value}))}/>
+                    <small>The official award date, not the date the final requirement was verified. Existing dates are preserved by default. For skipped levels, enter their original dates separately if known.</small>
+                  </label>}
+                </div>}
                 {Number(draft.certificationLevel) !== certifiedLevel(m) && <label>Reason for certification change (required)
                   <textarea style={control} maxLength={500} rows={3} value={reason} onChange={e => setReason(e.target.value)} placeholder="Record the verified requirement, date, or correction."/>
                 </label>}
@@ -325,6 +365,7 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
                 </div>}
               </section>
               </div>
+              <CertificationHistory key={`${m.id}-${certifiedLevel(m)}`} member={m} role={role}/>
               <MembershipStatusPanel key={m.id+membershipStatus(m)} member={m} role={role} ownMemberId={ownMemberId} onChanged={()=>{setExpandedId(null);setEditingId(null);setNotice("Membership status updated. Refresh All Statistics to republish rankings.");}}/>
               <section className="pact-member-card"><CapabilityDetails state={capabilities} memberId={m.id}/></section>
               <section className="pact-member-card pact-member-actions">
