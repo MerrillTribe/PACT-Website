@@ -682,6 +682,7 @@ intertie: {
 
       {
         id: 'sinbad-boarding-house',
+        additionalRepeaters: [{output: '222.8400', input: '224.4400', tone: '88.5 Hz', callsign: 'WX7Y', note: 'Listed in PACT Sinbad table; link role not independently established.'}],
         name: 'Boarding House Ridge',
         frequency: '147.080 MHz',
         offset: '+0.600 MHz',
@@ -754,6 +755,7 @@ intertie: {
 
       {
         id: 'sinbad-horn-mountain',
+        additionalRepeaters: [{output: '447.6250', input: '442.6250', tone: '88.5 Hz', callsign: 'WX7Y', note: 'Standalone UHF per SDARC listing; conflicting directory configuration remains under review.'}],
         name: 'Horn Mountain',
         frequency: '147.060 MHz',
         offset: '+0.600 MHz',
@@ -761,7 +763,7 @@ intertie: {
         position: [39.209619, -111.142047],
         location: 'Horn Mountain',
         notes:
-          'Linked toward Bruin Point. Horn Mountain also serves an important VoIP linking role within the system.',
+          'Linked toward Bruin Point. Horn Mountain also serves an important VoIP linking role within the system. Standalone UHF repeater: 447.6250 MHz output, 442.6250 MHz input, 88.5 Hz, WX7Y (SDARC operator documentation; reviewed 2026-12-09).',
       },
 
       {
@@ -905,4 +907,261 @@ intertie: {
       },
     ],
   },
+  skyline: {
+  "id": "skyline",
+  "name": "Skyline Repeater System",
+  "color": "#c47a20",
+  "sites": [
+    {
+      "id": "skyline-horseshoe-flat",
+      "name": "Horseshoe Flat",
+      "frequency": "146.660 MHz",
+      "offset": "-0.600 MHz",
+      "tone": "100.0 Hz",
+      "position": [
+        39.3367,
+        -111.4508
+      ],
+      "location": "Ephraim, Utah",
+      "notes": "Listed link: 433.650 MHz; coordinator notes: L146.86. IRLP node 3576 is listed in the coordinator dataset; current link status is not verified."
+    },
+    {
+      "id": "skyline-spencer-bench",
+      "name": "Spencer Bench",
+      "frequency": "146.720 MHz",
+      "offset": "-0.600 MHz",
+      "tone": "100.0 Hz",
+      "position": [
+        37.3739,
+        -112.5361
+      ],
+      "location": "Glendale, Utah",
+      "notes": "Listed link: 447.450 MHz; coordinator notes: L146.66. IRLP node 3576 is listed in the coordinator dataset; current link status is not verified."
+    },
+    {
+      "id": "skyline-barton-vhf",
+      "name": "Barton Peak",
+      "frequency": "146.720 MHz",
+      "offset": "-0.600 MHz",
+      "tone": "100.0 Hz",
+      "position": [
+        39.3231,
+        -111.7731
+      ],
+      "location": "Sterling / Manti, Utah",
+      "notes": "Listed link: 447.450 MHz; coordinator notes: L146.66. IRLP node 3576 is listed in the coordinator dataset; current link status is not verified."
+    },
+    {
+      "id": "skyline-monroe-vhf",
+      "name": "Monroe Peak",
+      "frequency": "146.860 MHz",
+      "offset": "-0.600 MHz",
+      "tone": "100.0 Hz",
+      "position": [
+        38.5394,
+        -112.0731
+      ],
+      "location": "Monroe, Utah",
+      "notes": "Listed link: 433.650 MHz; coordinator notes: L146.66. IRLP node 3576 is listed in the coordinator dataset; current link status is not verified."
+    },
+    {
+      "id": "skyline-beesting-peak",
+      "name": "Beesting Peak",
+      "frequency": "147.100 MHz",
+      "offset": "+0.600 MHz",
+      "tone": "100.0 Hz",
+      "position": [
+        39.0417,
+        -112.1417
+      ],
+      "location": "East Holden, Utah",
+      "notes": "Listed link: 433.650 MHz; coordinator notes: L146.660. IRLP node 3576 is listed in the coordinator dataset; current link status is not verified."
+    },
+    {
+      "id": "skyline-monroe-uhf",
+      "name": "Monroe Peak",
+      "frequency": "447.450 MHz",
+      "offset": "-5.000 MHz",
+      "tone": "114.8 Hz",
+      "position": [
+        38.5367,
+        -112.0725
+      ],
+      "location": "Monroe, Utah",
+      "notes": "Listed link: 433.650 MHz; coordinator notes: L146.720. IRLP node 3576 is listed in the coordinator dataset; current link status is not verified."
+    },
+    {
+      "id": "skyline-barton-uhf",
+      "name": "Barton Peak",
+      "frequency": "448.275 MHz",
+      "offset": "-5.000 MHz",
+      "tone": "114.8 Hz",
+      "position": [
+        39.3231,
+        -111.7731
+      ],
+      "location": "Manti, Utah",
+      "notes": "Coordinator notes: L146.66; IRLP 3576. No separate link frequency in the source field. IRLP node 3576 is listed in the coordinator dataset; current link status is not verified."
+    }
+  ],
+  "links": [
+    {
+      "from": "skyline-horseshoe-flat",
+      "to": "skyline-monroe-vhf",
+      "type": "skyline-433",
+      "linkFrequency": "433.650 MHz",
+      "verification": "Logical association; direct RF path and operational status unverified.",
+      "notes": "Both records list 433.650; their notes cross-reference 146.660 and 146.860 MHz.",
+      "source": "Utah VHF Society coordinator database",
+      "sourceUrl": "https://utahvhfs.org/rptr.html",
+      "reviewed": "2026-12-09"
+    },
+    {
+      "from": "skyline-beesting-peak",
+      "to": "skyline-horseshoe-flat",
+      "type": "skyline-433",
+      "linkFrequency": "433.650 MHz",
+      "verification": "Logical association; direct RF path and operational status unverified.",
+      "notes": "Both records list 433.650; Beesting notes reference 146.660 MHz.",
+      "source": "Utah VHF Society coordinator database",
+      "sourceUrl": "https://utahvhfs.org/rptr.html",
+      "reviewed": "2026-12-09"
+    },
+    {
+      "from": "skyline-spencer-bench",
+      "to": "skyline-monroe-uhf",
+      "type": "skyline-447",
+      "linkFrequency": "447.450 MHz",
+      "verification": "Logical association; direct RF path and operational status unverified.",
+      "notes": "Spencer lists 447.450; Monroe 447.450 notes reference 146.720 MHz, which is shared by multiple sites.",
+      "source": "Utah VHF Society coordinator database",
+      "sourceUrl": "https://utahvhfs.org/rptr.html",
+      "reviewed": "2026-12-09"
+    },
+    {
+      "from": "skyline-barton-vhf",
+      "to": "skyline-monroe-uhf",
+      "type": "skyline-447",
+      "linkFrequency": "447.450 MHz",
+      "verification": "Logical association; direct RF path and operational status unverified.",
+      "notes": "Barton lists 447.450; Monroe notes reference 146.720 MHz, which is shared by multiple sites.",
+      "source": "Utah VHF Society coordinator database",
+      "sourceUrl": "https://utahvhfs.org/rptr.html",
+      "reviewed": "2026-12-09"
+    },
+    {
+      "from": "skyline-spencer-bench",
+      "to": "skyline-horseshoe-flat",
+      "type": "skyline-reference",
+      "linkFrequency": "146.660 MHz",
+      "verification": "Logical association; direct RF path and operational status unverified.",
+      "notes": "Spencer coordinator notes reference 146.660 MHz; no direct path established.",
+      "source": "Utah VHF Society coordinator database",
+      "sourceUrl": "https://utahvhfs.org/rptr.html",
+      "reviewed": "2026-12-09"
+    },
+    {
+      "from": "skyline-barton-vhf",
+      "to": "skyline-horseshoe-flat",
+      "type": "skyline-reference",
+      "linkFrequency": "146.660 MHz",
+      "verification": "Logical association; direct RF path and operational status unverified.",
+      "notes": "Both Barton VHF and UHF records reference 146.660 MHz in coordinator notes.",
+      "source": "Utah VHF Society coordinator database",
+      "sourceUrl": "https://utahvhfs.org/rptr.html",
+      "reviewed": "2026-12-09"
+    }
+  ]
+},
+  ucares: {
+  "name": "UCARES Repeater System",
+  "color": "#008b8b",
+  "sites": [
+    {
+      "id": "ucares-lake-north",
+      "name": "Lake Mountain North",
+      "frequency": "145.2300 MHz",
+      "offset": "-0.6000 MHz",
+      "tone": "131.8 Hz",
+      "position": [
+        40.2831,
+        -111.9375
+      ],
+      "location": "Utah County, Utah",
+      "notes": "Normally linked to West Mountain and Teat Mountain. Coordinates reuse existing PACT map data; exact antenna position not independently reverified in this update."
+    },
+    {
+      "id": "ucares-west",
+      "name": "West Mountain",
+      "frequency": "147.3400 MHz",
+      "offset": "+0.6000 MHz",
+      "tone": "100.0 Hz",
+      "position": [
+        40.09,
+        -111.8219
+      ],
+      "location": "Utah County, Utah",
+      "notes": "Normally linked; simplex training may temporarily disable the repeater. Coordinates reuse existing PACT map data; exact antenna position not independently reverified in this update."
+    },
+    {
+      "id": "ucares-teat",
+      "name": "Teat Mountain",
+      "frequency": "447.4000 MHz",
+      "offset": "-5.0000 MHz",
+      "tone": "123.0 Hz",
+      "position": [
+        40.0281,
+        -111.37
+      ],
+      "location": "Utah County, Utah",
+      "notes": "Normally linked to Lake Mountain North and West Mountain. Coordinates reuse existing PACT map data; exact antenna position not independently reverified in this update."
+    },
+    {
+      "id": "ucares-lake-south",
+      "name": "Lake Mountain South",
+      "frequency": "147.2800 / 449.9750 MHz",
+      "offset": "+0.6000 / -5.0000 MHz",
+      "tone": "141.3 / 131.8 Hz",
+      "position": [
+        40.2614,
+        -111.9281
+      ],
+      "location": "Utah County, Utah",
+      "notes": "147.2800 (+0.6000, 141.3 Hz); 449.9750 (-5.0000, 131.8 Hz). On-demand linking only. Coordinates reuse existing PACT map data; exact antenna position not independently reverified in this update."
+    },
+    {
+      "id": "ucares-hospital",
+      "name": "Utah Valley Hospital",
+      "frequency": "145.4700 / 449.3250 MHz",
+      "offset": "-0.6000 / -5.0000 MHz",
+      "tone": "100.0 Hz",
+      "position": [
+        40.2475,
+        -111.6661
+      ],
+      "location": "Utah County, Utah",
+      "notes": "Both repeaters normally unlinked; on-demand linking available. Coordinates reuse existing PACT map data; exact antenna position not independently reverified in this update."
+    }
+  ],
+  "links": [
+    {
+      "from": "ucares-lake-north",
+      "to": "ucares-west",
+      "type": "ucares-logical",
+      "verification": "Normally linked according to UCARES; physical microwave route and live status unverified.",
+      "source": "UCARES repeater documentation",
+      "sourceUrl": "https://www.ucares.org/docs/details/repeaters-and-frequencies/145-230/",
+      "reviewed": "2026-12-09"
+    },
+    {
+      "from": "ucares-lake-north",
+      "to": "ucares-teat",
+      "type": "ucares-logical",
+      "verification": "Normally linked according to UCARES; physical microwave route and live status unverified.",
+      "source": "UCARES repeater documentation",
+      "sourceUrl": "https://www.ucares.org/docs/details/repeaters-and-frequencies/145-230/",
+      "reviewed": "2026-12-09"
+    }
+  ]
+},
 };

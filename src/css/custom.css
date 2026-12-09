@@ -14351,3 +14351,111 @@ body:has(.pact-homepage)
     transition: none;
   }
 }
+
+/* PACT RESPONSIVE REPEATER TABLES */
+
+details.repeater-section > .repeater-table-wrap {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem;
+  overflow-x: auto;
+}
+
+details.repeater-section .repeater-table-wrap table {
+  display: table;
+  width: 100%;
+  min-width: 0;
+  table-layout: auto;
+  font-size: 0.8rem;
+  margin-bottom: 0;
+}
+
+details.repeater-section .repeater-table-wrap th,
+details.repeater-section .repeater-table-wrap td {
+  padding: 0.4rem 0.3rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+  line-height: 1.4;
+}
+
+details.repeater-section .repeater-table-wrap td:nth-child(1),
+details.repeater-section .repeater-frequency-table td:nth-child(2) {
+  white-space: nowrap;
+}
+
+details.repeater-section .repeater-frequency-table td:last-child {
+  text-align: center;
+  min-width: 30px;
+}
+
+@media (max-width: 996px) {
+  details.repeater-section .repeater-table-wrap table {
+    min-width: 600px;
+  }
+
+  details.repeater-section .repeater-frequency-table table {
+    min-width: 800px;
+  }
+}
+
+/* END PACT RESPONSIVE REPEATER TABLES */
+
+/* PACT WORD-SAFE FREQUENCY TABLES */
+details.repeater-section .repeater-table-wrap,
+.net-frequency-table {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+details.repeater-section .repeater-table-wrap table,
+.net-frequency-table table {
+  display: table;
+  width: 100%;
+  min-width: 0;
+  table-layout: auto;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+details.repeater-section .repeater-table-wrap table th,
+details.repeater-section .repeater-table-wrap table td,
+.net-frequency-table table th,
+.net-frequency-table table td {
+  padding: 0.35rem 0.25rem;
+  white-space: normal;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  hyphens: none !important;
+  line-height: 1.35;
+  vertical-align: middle;
+}
+details.repeater-section .repeater-frequency-table table td:nth-child(-n+2),
+.net-frequency-table table td:nth-child(4),
+.net-frequency-table table td:nth-child(5),
+.net-frequency-table table td:nth-child(6),
+details.repeater-section .repeater-frequency-table table td:last-child {
+  white-space: nowrap;
+}
+@media (max-width: 996px) {
+  details.repeater-section .repeater-table-wrap table,
+  .net-frequency-table table {
+    font-size: 0.78rem;
+  }
+  details.repeater-section .repeater-frequency-table table {
+    min-width: 720px;
+  }
+}
+/* END PACT WORD-SAFE FREQUENCY TABLES */
+
+/* PACT UNIFORM FREQUENCY TABLE FONT */
+details.repeater-section .repeater-table-wrap table th,
+details.repeater-section .repeater-table-wrap table td,
+.net-frequency-table table th,
+.net-frequency-table table td {
+  font-family: var(--ifm-font-family-base) !important;
+  font-size: inherit !important;
+  font-variant-numeric: tabular-nums;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+}
+/* END PACT UNIFORM FREQUENCY TABLE FONT */

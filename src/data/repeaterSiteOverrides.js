@@ -2684,45 +2684,21 @@ const repeaterSiteOverrides = [
   },
 
   {
-    id: 'cache-smithfield-fire-old-coordinates',
-
-    name: 'Smithfield Fire — Old Coordinates Unresolved',
-
-    frequencies: [
-      147.2,
-      447.975,
-      1299.75,
-    ],
-
-    matchText: [
-      'smithfield fire station',
-      'logan',
-    ],
-
-    hideFromMap: true,
-
-    coordinateConfidence: 'unresolved',
-
-    lastVerified: '2026-10-28',
-
-    verificationNote:
-      'Current operator information associates these systems with Smithfield Fire, but the stored coordinates conflict with the newly updated 145.150 MHz Smithfield Fire site.',
-
+    id: 'cache-smithfield-fire-station',
+    name: 'Smithfield Fire Station 40',
+    location: 'Smithfield, Utah',
+    position: [41.8390952, -111.8414712],
+    frequencies: [145.15, 147.2, 447.975, 1299.75],
+    matchText: ['ac7o'],
+    coordinateConfidence: 'high',
+    lastVerified: '2026-12-09',
+    verificationNote: 'BARC repeater directory lists all four channels at Smithfield Fire and links to this facility location. Exact antenna position not verified. https://barconline.org/repeaters/',
     repeaterMetadata: [
-      {
-        frequency: 147.2,
-        operationalStatus: 'active',
-      },
-      {
-        frequency: 447.975,
-        operationalStatus: 'active',
-      },
-      {
-        frequency: 1299.75,
-        operationalStatus: 'active',
-      },
+      {frequency: 145.15, name: 'Smithfield Fire Station 40', location: 'Smithfield', mode: 'D-STAR', sponsor: 'BARC'},
+      {frequency: 147.2, name: 'Smithfield Fire Station 40', location: 'Smithfield', tone: '103.5 Hz', sponsor: 'BARC'},
+      {frequency: 447.975, name: 'Smithfield Fire Station 40', location: 'Smithfield', mode: 'D-STAR', sponsor: 'BARC'},
+      {frequency: 1299.75, name: 'Smithfield Fire Station 40', location: 'Smithfield', mode: 'D-STAR DD', sponsor: 'BARC'},
     ],
-
   },
 
   {
@@ -4110,6 +4086,7 @@ const repeaterSiteOverrides = [
       },
       {
         frequency: 448.15,
+        tone: '100.0 Hz',
         operationalStatus: 'active',
       },
     ],
@@ -4343,7 +4320,7 @@ const repeaterSiteOverrides = [
   {
     id: 'salt-lake-224080-unresolved',
 
-    name: 'Salt Lake 224.080 — Site Unresolved',
+    name: 'North Point',
 
     frequencies: [
       224.08,
@@ -4355,18 +4332,18 @@ const repeaterSiteOverrides = [
       'ka7egc',
     ],
 
-    hideFromMap: true,
+    position: [40.8072, -112.0586],
 
-    coordinateConfidence: 'unresolved',
+    coordinateConfidence: 'high',
 
-    lastVerified: '2026-10-28',
+    lastVerified: '2026-12-09',
 
-    verificationNote:
-      'Current club references alternately describe this repeater as North Point / Ensign Peak and Ensign Peak, while the stored coordinate is far west of the Ensign ridge. Do not plot until the transmitter site is resolved.',
+    verificationNote: 'North Point location retained from source data; club listing corroborates site and coordinates. Not independently surveyed.',
 
     repeaterMetadata: [
       {
         frequency: 224.08,
+        name: 'North Point',
         operationalStatus: 'active',
       },
     ],
@@ -4532,7 +4509,7 @@ const repeaterSiteOverrides = [
   {
     id: 'point-of-mountain-446775-unresolved',
 
-    name: 'Point of the Mountain 446.775',
+    name: 'Point of the Mountain',
 
     frequencies: [
       446.775,
@@ -4543,14 +4520,13 @@ const repeaterSiteOverrides = [
       'point of the mountain',
     ],
 
-    hideFromMap: true,
+    position: [40.4593, -111.8298],
 
-    coordinateConfidence: 'unresolved',
+    coordinateConfidence: 'high',
 
-    lastVerified: '2026-10-28',
+    lastVerified: '2026-12-09',
 
-    verificationNote:
-      'Repeater appears active in northern Utah, but the currently stored coordinate does not reliably identify the Point of the Mountain transmitter site.',
+    verificationNote: 'Coordinates agree with UHDARC record https://uhdarc.org/repeater_detail?id=kf7kgn_446775_pt_of_mtn ; published location, not independently surveyed.',
 
     repeaterMetadata: [
       {

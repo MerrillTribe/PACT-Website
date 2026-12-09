@@ -1,6 +1,25 @@
-import React, {useState} from 'react';
+import React, {useState, useRef, useEffect} from 'react';
+import {localRepeaterSites, getMapTarget} from '@site/src/data/repeaterMapSites';
 import BrowserOnly from '@docusaurus/BrowserOnly';
  
+// Presentation-only normalization; never used to resolve a map target.
+const displayTone = (tone) => String(tone ?? '').replace(/^DCS\s*D?(\d{1,3})(\s*[NI])?$/i, (_, code, polarity = '') => `DCS ${code.padStart(3, '0')}${polarity}`);
+const displaySponsor = (sponsor) => {
+  const value = String(sponsor ?? '').trim();
+  if (/^(?:Mot DMR|DMR|D-Star)$/i.test(value)) return '';
+  if (/^Washington Co\.?$/i.test(value)) return 'Washington County';
+  if (value === 'UTCOARES') return 'UCARES';
+  return value;
+};
+const displaySiteName = (name) => ({
+  'Plesant Grove': 'Pleasant Grove',
+  'Uintah Co EOC': 'Uintah County EOC',
+  'Mt Pisgah': 'Mount Pisgah',
+  'Mt. Pisgah': 'Mount Pisgah',
+  'Lake Mtn': 'Lake Mountain',
+  'Boardinghouse': 'Boarding House Ridge',
+}[name] || name);
+
 export default function CommunicationsMap() {
   return (
     <BrowserOnly fallback={<div>Loading map...</div>}>
@@ -53,16 +72,25 @@ const {districts = []} =
         const [basemap, setBasemap] = useState('streets');
  
 
-const isProvoCoverageView =
-  window.location.search.includes('view=provo-coverage');
+const params = new URLSearchParams(window.location.search);
+const target = getMapTarget(params.get('system') || 'local', params.get('site'));
+const selectedMarker = useRef(null);
+const isProvoCoverageView = !target && params.get('view') === 'provo-coverage';
+useEffect(() => {
+  if (!target) return;
+  const timer = window.setTimeout(() => selectedMarker.current?.openPopup(), 150);
+  return () => window.clearTimeout(timer);
+}, [target?.system, target?.site.id]);
 
 const [layers, setLayers] = useState({
   // Hide other repeater markers in coverage view
-  repeaters: !isProvoCoverageView,
+  repeaters: !isProvoCoverageView && (!target || target.system === 'local'),
 
   // Linked repeater systems
-  intertie: false,
-  sinbad: false,
+  intertie: target?.system === 'intertie',
+  sinbad: target?.system === 'sinbad',
+  skyline: target?.system === 'skyline',
+  ucares: target?.system === 'ucares',
 
   // Other map layers
   accs: false,
@@ -372,6 +400,8 @@ const [layers, setLayers] = useState({
           sinbad: createLinkedSystemIcon(
             linkedRepeaterSystems.sinbad.color
           ),
+          skyline: createLinkedSystemIcon(linkedRepeaterSystems.skyline.color),
+          ucares: createLinkedSystemIcon(linkedRepeaterSystems.ucares.color),
         };
  
         /*
@@ -553,110 +583,6 @@ const [layers, setLayers] = useState({
          * ---------------------------------------------------------
          */
  
-        const getFrequencyNumber = (repeater) => {
-          const value =
-            repeater.frequency ??
-            repeater.output ??
-            '';
- 
-          const number =
-            Number.parseFloat(value);
- 
-          return Number.isFinite(number)
-            ? number
-            : null;
-        };
- 
-        const getRepeaterBand = (repeater) => {
-          if (repeater.band) {
-            return repeater.band;
-          }
- 
-          const frequency =
-            getFrequencyNumber(repeater);
- 
-          if (frequency === null) {
-            return 'Other';
-          }
- 
-          if (frequency >= 50 && frequency < 54) {
-            return '6 m';
-          }
- 
-          if (frequency >= 144 && frequency < 148) {
-            return '2 m';
-          }
- 
-          if (frequency >= 222 && frequency < 225) {
-            return '1.25 m';
-          }
- 
-          if (frequency >= 420 && frequency < 450) {
-            return '70 cm';
-          }
- 
-          if (frequency >= 902 && frequency < 928) {
-            return '33 cm';
-          }
- 
-          if (frequency >= 1240 && frequency < 1300) {
-            return '23 cm';
-          }
- 
-          return 'Other';
-        };
- 
-        const getRepeaterMode = (repeater) => {
-          if (repeater.digitalMode) {
-            return repeater.digitalMode;
-          }
- 
-          if (repeater.mode) {
-            return repeater.mode;
-          }
- 
-          const text = [
-            repeater.name,
-            repeater.location,
-            repeater.sponsor,
-            repeater.notes,
-            repeater.internetLink,
-            ...(repeater.features || []),
-          ]
-            .filter(Boolean)
-            .join(' ')
-            .toLowerCase();
- 
-          if (
-            text.includes('d-star') ||
-            text.includes('dstar')
-          ) {
-            return 'D-STAR';
-          }
- 
-          if (text.includes('dmr')) {
-            return 'DMR';
-          }
- 
-          if (
-            text.includes('fusion') ||
-            text.includes('c4fm') ||
-            text.includes('ysf')
-          ) {
-            return 'C4FM';
-          }
- 
-          if (text.includes('p25')) {
-            return 'P25';
-          }
- 
-          if (text.includes('nxdn')) {
-            return 'NXDN';
-          }
- 
-          return 'FM';
-        };
- 
         /*
          * ---------------------------------------------------------
          * AUDIT DISPLAY HELPERS
@@ -710,216 +636,6 @@ const [layers, setLayers] = useState({
           }
         };
 
-        const matchesSiteOverride = (
-          repeater,
-          override
-        ) => {
-          const frequency =
-            getFrequencyNumber(repeater);
- 
-          const frequencyMatch =
-            !override.frequencies?.length ||
-            override.frequencies.some(
-              (target) =>
-                frequency !== null &&
-                Math.abs(
-                  frequency - target
-                ) < 0.0001
-            );
- 
-          if (!frequencyMatch) {
-            return false;
-          }
- 
-          if (!override.matchText?.length) {
-            return true;
-          }
- 
-          const searchableText = [
-            repeater.name,
-            repeater.location,
-            repeater.area,
-            repeater.callsign,
-            repeater.sponsor,
-            repeater.notes,
-          ]
-            .filter(Boolean)
-            .join(' ')
-            .toLowerCase();
- 
-          return override.matchText.some(
-            (term) =>
-              searchableText.includes(
-                term.toLowerCase()
-              )
-          );
-        };
- 
-        const findSiteOverride = (repeater) =>
-          repeaterSiteOverrides.find(
-            (override) =>
-              matchesSiteOverride(
-                repeater,
-                override
-              )
-          );
- 
-        const buildRepeaterSites = (
-          repeaterRecords
-        ) => {
-          const siteMap = new Map();
-
-          repeaterRecords.forEach(
-            (repeater, index) => {
-              /*
-               * Find the site override before checking position.
-               * This allows a corrected override position to
-               * replace a bad or missing source coordinate.
-               */
-              const override =
-                findSiteOverride(repeater);
-
-              /*
-               * Known-bad or unresolved coordinates remain in
-               * the source dataset but are not plotted.
-               */
-              if (override?.hideFromMap) {
-                return;
-              }
-
-              const position =
-                override?.position ||
-                repeater.position;
-
-              if (
-                !Array.isArray(position) ||
-                position.length < 2 ||
-                !Number.isFinite(Number(position[0])) ||
-                !Number.isFinite(Number(position[1]))
-              ) {
-                return;
-              }
-
-              /*
-               * Audited sites use their explicit override ID.
-               * Everything else is grouped when its coordinates
-               * round to four decimal places.
-               */
-              const siteKey =
-                override?.id ||
-                `site-${Number(
-                  position[0]
-                ).toFixed(4)}-${Number(
-                  position[1]
-                ).toFixed(4)}`;
-
-              if (!siteMap.has(siteKey)) {
-                siteMap.set(siteKey, {
-                  id: siteKey,
-
-                  type: 'repeaters',
-
-                  name:
-                    override?.name ||
-                    repeater.name ||
-                    repeater.location ||
-                    'Repeater Site',
-
-                  location:
-                    override?.location ||
-                    repeater.location ||
-                    '',
-
-                  position,
-
-                  coordinateConfidence:
-                    override?.coordinateConfidence ||
-                    'source',
-
-                  lastVerified:
-                    override?.lastVerified ||
-                    null,
-
-                  verificationNote:
-                    override?.verificationNote ||
-                    null,
-
-                  repeaters: [],
-                });
-              }
-
-              const frequency =
-                getFrequencyNumber(repeater);
-
-              const repeaterAudit =
-                override?.repeaterMetadata?.find(
-                  (metadata) =>
-                    frequency !== null &&
-                    Math.abs(
-                      metadata.frequency -
-                      frequency
-                    ) < 0.0001
-                ) || {};
-
-              siteMap
-                .get(siteKey)
-                .repeaters
-                .push({
-                  ...repeater,
-
-                  /*
-                   * Audit metadata comes after the source record
-                   * so reviewed values can correct stale values.
-                   */
-                  ...repeaterAudit,
-
-                  id:
-                    repeater.id ||
-                    `${siteKey}-${index}`,
-
-                  band:
-                    getRepeaterBand(
-                      repeater
-                    ),
-
-                  mode:
-                    repeaterAudit.mode ||
-                    getRepeaterMode(
-                      repeater
-                    ),
-
-                  operationalStatus:
-                    repeaterAudit.operationalStatus ||
-                    repeater.operationalStatus ||
-                    'unknown',
-
-                  statusNote:
-                    repeaterAudit.statusNote ||
-                    repeater.statusNote ||
-                    null,
-
-                  frequencyNumber:
-                    frequency,
-                });
-            }
-          );
-
-          siteMap.forEach((site) => {
-            site.repeaters.sort(
-              (a, b) =>
-                (a.frequencyNumber || 0) -
-                (b.frequencyNumber || 0)
-            );
-          });
-
-          return Array.from(
-            siteMap.values()
-          );
-        };
-
-        const localRepeaterSites =
-          buildRepeaterSites(repeaters);
- 
         /*
          * ---------------------------------------------------------
          * OTHER MAP LOCATIONS
@@ -967,6 +683,12 @@ const [layers, setLayers] = useState({
           systemColor
         ) => {
           switch (type) {
+            case 'skyline-433':
+              return {color: systemColor, weight: 2.5, opacity: 0.85, dashArray: '3 6'};
+            case 'skyline-447':
+              return {color: systemColor, weight: 2.5, opacity: 0.85, dashArray: '10 6'};
+            case 'skyline-reference':
+              return {color: systemColor, weight: 1.8, opacity: 0.65, dashArray: '2 10'};
             case 'uhf-rf':
               return {
                 color: systemColor,
@@ -1011,6 +733,14 @@ const [layers, setLayers] = useState({
  
         const getLinkedRouteLabel = (type) => {
           switch (type) {
+            case 'ucares-logical':
+              return 'Normally linked (logical connection)';
+            case 'skyline-433':
+              return 'Shared link frequency';
+            case 'skyline-447':
+              return 'Listed repeater link';
+            case 'skyline-reference':
+              return 'Coordinator note reference';
             case 'uhf-rf':
               return 'UHF RF Link';
  
@@ -1137,6 +867,11 @@ const [layers, setLayers] = useState({
                             </strong>{' '}
                             {to.name}
                           </div>
+                          {link.linkFrequency && <div><strong>Listed frequency:</strong> {link.linkFrequency}</div>}
+                          {link.verification && <div><strong>Verification:</strong> {link.verification}</div>}
+                          {link.notes && <div style={{marginTop: '6px'}}>{link.notes}</div>}
+                          {link.source && <div><strong>Source:</strong> <a href={link.sourceUrl} target="_blank" rel="noopener noreferrer">{link.source}</a></div>}
+                          {link.reviewed && <div><strong>Reviewed:</strong> {link.reviewed}</div>}
                         </div>
                       </Popup>
                     </Polyline>
@@ -1153,6 +888,8 @@ const [layers, setLayers] = useState({
                 .map((site) => (
                   <Marker
                     key={`${systemKey}-${site.id}`}
+                    ref={target?.system === systemKey && target.site.id === site.id ? selectedMarker : undefined}
+                    zIndexOffset={target?.system === systemKey && target.site.id === site.id ? 1000 : 0}
                     position={site.position}
                     icon={
                       linkedSystemIcons[
@@ -1174,7 +911,7 @@ const [layers, setLayers] = useState({
                             marginBottom: '2px',
                           }}
                         >
-                          {site.name}
+                          {displaySiteName(site.name)}
                         </div>
  
                         <div
@@ -1213,7 +950,7 @@ const [layers, setLayers] = useState({
                             <strong>
                               Tone:
                             </strong>{' '}
-                            {site.tone}
+                            {displayTone(site.tone)}
                           </div>
                         )}
  
@@ -1226,6 +963,17 @@ const [layers, setLayers] = useState({
                           </div>
                         )}
  
+                        {site.additionalRepeaters?.map((radio) => (
+                          <div key={radio.output} style={{marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #ddd'}}>
+                            <strong>Additional repeater at this site</strong>
+                            <div>Output (RX): {radio.output} MHz</div>
+                            <div>Input (TX): {radio.input} MHz</div>
+                            <div>Tone: {displayTone(radio.tone)}</div>
+                            <div>Callsign: {radio.callsign}</div>
+                            {radio.note && <div>{radio.note}</div>}
+                          </div>
+                        ))}
+
                         {site.notes && (
                           <div
                             style={{
@@ -1467,6 +1215,33 @@ const [layers, setLayers] = useState({
                   }
                   label="Sinbad Repeater System"
                 />
+                <LayerRow
+                  checked={layers.skyline}
+                  onChange={() => toggleLayer('skyline')}
+                  symbol={<LinkedSystemLegendSymbol color={linkedRepeaterSystems.skyline.color} />}
+                  label="Skyline Repeater System"
+                />
+                <LayerRow checked={layers.ucares} onChange={() => toggleLayer('ucares')}
+                  symbol={<LinkedSystemLegendSymbol color={linkedRepeaterSystems.ucares.color} />}
+                  label="UCARES Repeater System" />
+                {layers.ucares && <div style={{fontSize:'0.76rem', margin:'4px 0 8px'}}>
+                  Teal dashed lines: normally linked (logical connections, not physical routes). Other markers: on-demand linking. <a href="https://www.ucares.org/docs/details/repeaters-and-frequencies/" target="_blank" rel="noopener noreferrer">Operator information</a>
+                </div>}
+                {layers.skyline && (
+                  <div style={{fontSize:'0.76rem', margin:'4px 0 8px', color:'var(--ifm-color-emphasis-700)'}}>
+                    <div style={{marginBottom: 5}}>Logical associations — direct RF paths unverified.</div>
+                    {[
+                      ['3 6', '433.650 MHz shared link'],
+                      ['10 6', '447.450 MHz listed link'],
+                      ['2 10', '146.660 MHz note reference'],
+                    ].map(([dash,label]) => (
+                      <div key={label} style={{display:'flex', alignItems:'center', gap:7, margin:'4px 0'}}>
+                        <svg width="32" height="10" aria-hidden="true"><line x1="0" y1="5" x2="32" y2="5" stroke={linkedRepeaterSystems.skyline.color} strokeWidth="2.5" strokeDasharray={dash}/></svg>
+                        <span>{label}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
  
                 <LayerRow
                   checked={
@@ -1647,11 +1422,8 @@ const [layers, setLayers] = useState({
               }}
             >
               <MapContainer
-                center={[
-                  40.2338,
-                  -111.6585,
-                ]}
-                zoom={11}
+                center={target ? target.site.position : [40.2338, -111.6585]}
+                zoom={target?.system === 'intertie' ? 8 : target?.system === 'ucares' ? 11 : ['sinbad', 'skyline'].includes(target?.system) ? 9 : target ? 15 : 11}
                 scrollWheelZoom={true}
                 style={{
                   height: '100%',
@@ -1841,6 +1613,8 @@ const [layers, setLayers] = useState({
                 {renderLinkedSystem(
                   'sinbad'
                 )}
+                {renderLinkedSystem('skyline')}
+                {renderLinkedSystem('ucares')}
  
                 {/* LOCAL / ACC / EOC MARKERS */}
  
@@ -1852,6 +1626,8 @@ const [layers, setLayers] = useState({
                   .map((item) => (
                     <Marker
                       key={`${item.type}-${item.id}`}
+                      ref={target?.system === 'local' && item.type === 'repeaters' && target.site.id === item.id ? selectedMarker : undefined}
+                      zIndexOffset={target?.system === 'local' && item.type === 'repeaters' && target.site.id === item.id ? 1000 : 0}
                       position={
                         item.position
                       }
@@ -1876,7 +1652,7 @@ const [layers, setLayers] = useState({
                                 marginBottom: '2px',
                               }}
                             >
-                              {item.name}
+                              {displaySiteName(item.name)}
                             </div>
  
                             {item.location && (
@@ -1957,6 +1733,12 @@ const [layers, setLayers] = useState({
                                     </span>
                                   </div>
  
+                                  {repeater.inputFrequency && (
+                                    <div style={{fontSize: '0.78rem'}}>
+                                      <strong>Input (TX):</strong>{' '}{repeater.inputFrequency}
+                                    </div>
+                                  )}
+
                                   {repeater.offset && (
                                     <div
                                       style={{
@@ -1984,7 +1766,7 @@ const [layers, setLayers] = useState({
                                         Tone:
                                       </strong>{' '}
                                       {
-                                        repeater.tone
+                                        displayTone(repeater.tone)
                                       }
                                     </div>
                                   )}
@@ -2005,7 +1787,7 @@ const [layers, setLayers] = useState({
                                     </div>
                                   )}
  
-                                  {repeater.sponsor && (
+                                  {displaySponsor(repeater.sponsor) && (
                                     <div
                                       style={{
                                         fontSize:
@@ -2016,7 +1798,7 @@ const [layers, setLayers] = useState({
                                         Sponsor:
                                       </strong>{' '}
                                       {
-                                        repeater.sponsor
+                                        displaySponsor(repeater.sponsor)
                                       }
                                     </div>
                                   )}
