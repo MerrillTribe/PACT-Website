@@ -3,6 +3,7 @@ sidebar_position: 1
 ---
 
 import useBaseUrl from '@docusaurus/useBaseUrl';
+import {NextInterfaceMeeting} from '@site/src/components/NextInterfaceMeeting';
 import {
   CalendarDays,
   Clock3,
@@ -13,90 +14,7 @@ import {
 
 # Interface Meetings
 
-<div className="pact-interface-next">
-
-  <div className="pact-interface-next-header">
-    <CalendarDays
-      size={20}
-      strokeWidth={2}
-      aria-hidden="true"
-    />
-    <span>NEXT INTERFACE MEETING</span>
-  </div>
-
-  <div className="pact-interface-next-body">
-
-    <div className="pact-interface-next-date">
-      <h2>February 10, 2027</h2>
-
-      <div className="pact-interface-next-time">
-        <Clock3
-          size={17}
-          strokeWidth={1.8}
-          aria-hidden="true"
-        />
-        <span>7:00–8:00 PM · Mountain Time</span>
-      </div>
-    </div>
-
-    <div className="pact-interface-next-grid">
-
-      <div className="pact-interface-info-card">
-
-        <div className="pact-interface-info-label">
-          <MapPin
-            size={16}
-            strokeWidth={2}
-            aria-hidden="true"
-          />
-          <span>LOCATION</span>
-        </div>
-
-        <a
-          href="https://www.google.com/maps/search/?api=1&query=2737%20N%20Canyon%20Road%2C%20Provo%2C%20UT"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Fire Station 22
-        </a>
-
-      </div>
-
-      <div className="pact-interface-info-card">
-
-        <div className="pact-interface-info-label">
-          <RadioTower
-            size={16}
-            strokeWidth={2}
-            aria-hidden="true"
-          />
-          <span>TRAINING TOPIC</span>
-        </div>
-
-        <strong>TBD</strong>
-
-      </div>
-
-    </div>
-
-  </div>
-
-</div>
-
-<div className="pact-interface-next-action">
-  <a
-    className="pact-primary-button"
-    href={useBaseUrl('/calendar/pact-interface-november-2026.ics')}
-    download
-  >
-    <CalendarDays
-      size={18}
-      strokeWidth={2}
-      aria-hidden="true"
-    />
-    <span>ADD TO CALENDAR</span>
-  </a>
-</div>
+<NextInterfaceMeeting />
 
 ---
 
