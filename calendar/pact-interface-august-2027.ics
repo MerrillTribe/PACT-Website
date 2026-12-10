@@ -1,0 +1,15 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//PACT//Calendar//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:pact-interface-august-2027@provoauxiliarycommunicationsteam.com
+DTSTAMP:20261210T021005Z
+SUMMARY:PACT Interface Meeting
+DESCRIPTION:Training Topic: To Be Announced
+LOCATION:Quail Orchard Park
+URL:https://provoauxiliarycommunicationsteam.com
+DTSTART:20270812T010000Z
+DTEND:20270812T020000Z
+END:VEVENT
+END:VCALENDAR
