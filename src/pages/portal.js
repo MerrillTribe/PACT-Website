@@ -570,7 +570,8 @@ export default function Portal() {
             <small>
               {member?.name || user.email}
               {' · '}
-              {member?.callSign || 'Account Pending'}
+              {[member?.callSign, member?.gmrsCallSign]
+                .filter(Boolean).join(' · ') || 'Account Pending'}
             </small>
           </div>
 
