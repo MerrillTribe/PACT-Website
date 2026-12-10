@@ -45,3 +45,25 @@
 .pact-membership-management>details,.pact-membership-management>div{margin-top:.65rem}
 .pact-membership-management summary{cursor:pointer;font-weight:600}
 .pact-membership-history-entry{padding:.6rem 0;border-bottom:1px solid var(--ifm-color-emphasis-200);overflow-wrap:anywhere}
+
+
+/* PACT member details modal — independent of the roster table. */
+.pact-member-modal{position:fixed;inset:0;box-sizing:border-box;width:min(1050px,calc(100% - 2rem));max-width:none;max-height:calc(100dvh - 2rem);margin:auto;padding:0;border:1px solid var(--ifm-color-emphasis-300);border-radius:14px;background:var(--ifm-background-surface-color);color:var(--ifm-font-color-base);box-shadow:0 18px 60px rgba(0,0,0,.28);overflow:hidden}
+.pact-member-modal[open]{display:flex;flex-direction:column}
+.pact-member-modal::backdrop{background:rgba(12,24,36,.64)}
+.pact-member-modal-header,.pact-member-modal-footer{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:1rem;padding:.85rem 1.25rem;background:var(--ifm-background-surface-color)}
+.pact-member-modal-header{border-bottom:1px solid var(--ifm-color-emphasis-300)}
+.pact-member-modal-header h2{font-size:1.3rem;margin:0;overflow-wrap:anywhere}
+.pact-member-modal-header small{color:var(--ifm-color-emphasis-700)}
+.pact-member-modal-close{flex:0 0 auto;width:42px;height:42px;border:1px solid var(--ifm-color-emphasis-300);border-radius:8px;background:var(--ifm-color-emphasis-100);color:var(--ifm-font-color-base);font-size:1.7rem;line-height:1;cursor:pointer}
+.pact-member-modal-body{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;padding:.5rem 1rem 1rem}
+.pact-member-modal-footer{justify-content:flex-end;border-top:1px solid var(--ifm-color-emphasis-300)}
+.pact-member-modal-feedback{flex:0 0 auto;padding:0 .75rem;max-height:25vh;overflow:auto}.pact-member-modal-error,.pact-member-modal-notice{padding:.7rem .85rem;margin:.5rem 0;border:1px solid var(--ifm-color-emphasis-300);border-radius:8px;overflow-wrap:anywhere}
+.pact-member-modal-error{color:var(--ifm-color-danger)}
+.pact-member-edit{padding:.75rem;max-width:850px;margin:auto}
+.pact-member-edit h3{font-size:1.1rem;margin:0 0 .75rem}
+.pact-member-edit-contact{border-top:1px solid var(--ifm-color-emphasis-300);margin-top:1.25rem;padding-top:1rem}
+.pact-member-edit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:.75rem;margin-bottom:.5rem}
+.pact-member-edit input,.pact-member-edit select,.pact-member-edit textarea{display:block;box-sizing:border-box;min-width:0;margin-top:.3rem;border:1px solid var(--ifm-color-emphasis-300);border-radius:6px;background:var(--ifm-background-color);color:var(--ifm-font-color-base);font:inherit}
+.pact-member-modal button:focus-visible{outline:2px solid var(--ifm-color-primary);outline-offset:2px}
+@media(max-width:600px){.pact-member-modal{width:calc(100% - .5rem);max-height:calc(100dvh - .5rem);border-radius:10px}.pact-member-modal-header,.pact-member-modal-footer{padding:.7rem .85rem}.pact-member-modal-body{padding:.35rem .4rem .65rem}.pact-member-edit{padding:.5rem}.pact-member-modal-header h2{font-size:1.15rem}}

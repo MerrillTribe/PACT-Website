@@ -2,7 +2,7 @@ import {isCurrentMember,membershipStatus} from '../lib/membershipStatus.mjs';
 import {MembershipStatusPanel,MembershipStatusTag,MembershipArchiveBox} from './MembershipStatus';
 import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import {districtName, districtNumber, DISTRICT_NAMES, NEIGHBORHOODS} from '../lib/pactDistricts';
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import './MemberRosterDetails.css';
 import {createPortal} from 'react-dom';
 import {
@@ -13,7 +13,6 @@ import {
   where,
   runTransaction,
   serverTimestamp,
-  updateDoc,
 } from 'firebase/firestore';
 import {auth, db} from '../lib/pactFirebase';
 import {useTeamCapabilities, TeamCapabilities, CapabilityFilter, CapabilityDetails, matchesCapability} from './MemberCapabilities';
@@ -23,6 +22,9 @@ import {certificationDay,validAwardDate,awardDateError} from '../lib/certificati
 
 const LEVELS = {0: 'Not Certified', 1: 'Participant', 2: 'Support', 3: 'Independent', 4: 'Leader'};
 const fields = ['firstName', 'lastName', 'callSign', 'gmrsCallSign', 'district', 'neighborhood', 'licenseType'];
+const contactKeys = ['phone','email','address','city'];
+const contactLimits = {phone:60,email:254,address:200,city:100};
+const contactLabels = {phone:'Phone number',email:'Email address',address:'Street address',city:'City'};
 const text = value => String(value ?? '').trim();
 const certifiedLevel = member => {
   const n = Number(member.certificationLevel ?? 0);
@@ -70,12 +72,25 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [memberError, setMemberError] = useState('');
+  const [memberNotice, setMemberNotice] = useState('');
   const [search, setSearch] = useState('');
   const [district, setDistrict] = useState('all');
   const [level, setLevel] = useState('all');
   const [expandedId, setExpandedId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [draft, setDraft] = useState({});
+  const [originalProfile, setOriginalProfile] = useState(null);
+  const [contactDraft, setContactDraft] = useState(null);
+  const [originalContact, setOriginalContact] = useState(null);
+  const selectedMember = allMembers.find(m => m.id === expandedId);
+  function closeMember() {
+    if (saving) return;
+    if (editingId && !window.confirm('Close the member editor without saving?')) return;
+    setExpandedId(null); setEditingId(null); setMemberError('');
+  }
+  function cancelEdit() { setEditingId(null); setMemberError(''); setMemberNotice(''); }
+
   const [reason, setReason] = useState('');
   const [awardHistory,setAwardHistory]=useState(null);
   const [awardDateDraft,setAwardDateDraft]=useState({});
@@ -101,17 +116,17 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
   }
   async function importGuestAttendance(m, selectedCall = m.callSign) {
     if (!canAward || saving) return;
-    setSaving(true); setError(''); setNotice('');
+    setSaving(true); setMemberError(''); setMemberNotice('');
     try {
       const call = text(selectedCall).toUpperCase();
       const guests = await findGuestAttendance(call);
-      if (!guests.length) { setNotice('No matching verified guest check-ins found.'); return; }
+      if (!guests.length) { setMemberNotice('No matching verified guest check-ins found.'); return; }
       // Confirm each dated record: former call signs can be reassigned.
       const selected = guests.filter(g=>window.confirm(`Transfer guest check-in ${g.data().sessionId} for ${call} to ${m.id}? Confirm this person held the call sign on that date.`));
       if (!selected.length) return;
       const result = await reconcileGuestAttendance(m.id, call, selected);
-      setNotice(result);
-    } catch (err) { setError(err.message || 'Unable to import guest attendance.'); }
+      setMemberNotice(result);
+    } catch (err) { setMemberError(err.message || 'Unable to import guest attendance.'); }
     finally { setSaving(false); }
   }
 
@@ -163,64 +178,74 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
   const withoutCallSign = useMemo(() => filtered.filter(m => !text(m.callSign)), [filtered]);
 
   function beginEdit(m) {
-    setNotice('');
-    setError('');
+    setMemberNotice('');
+    setMemberError('');
     setExpandedId(m.id);
     setEditingId(m.id);
-    setDraft(Object.fromEntries(fields.map(k => [k, text(m[k])]).concat([['certificationLevel', certifiedLevel(m)]])));
+    const values = Object.fromEntries(fields.map(k => [k, text(m[k])]).concat([['certificationLevel', certifiedLevel(m)]]));
+    setDraft(values); setOriginalProfile(values);
+    const available = contacts !== null && !contactError;
+    const contact = available ? contacts[m.id] : null;
+    const contactValues = Object.fromEntries(contactKeys.map(k => [k,text(contact?.[k])]));
+    setContactDraft(available ? contactValues : null);
+    setOriginalContact(available ? {exists:!!contact,values:contactValues} : null);
     setAwardHistory(null);setAwardDateDraft({});
     setReason('');
   }
 
   async function save(m) {
-    if (!canEdit || saving || editingId !== m.id) return;
-    setError('');
-    setNotice('');
+    if (!canEdit || saving || editingId !== m.id || !originalProfile) return;
+    setMemberError('');
+    setMemberNotice('');
     const data = Object.fromEntries(fields.map(k => [k, text(draft[k])]));
     data.callSign = data.callSign.toUpperCase();
     data.gmrsCallSign = data.gmrsCallSign.toUpperCase();
     if (!data.firstName || !data.lastName) {
-      setError('First and last names are required.');
+      setMemberError('First and last names are required.');
       return;
     }
     for (const k of fields) {
       if (data[k].length > 120) {
-        setError('Profile fields must be 120 characters or fewer.');
+        setMemberError('Profile fields must be 120 characters or fewer.');
         return;
       }
     }
-    const callChanged = text(m.callSign).toUpperCase() !== data.callSign;
+    const callChanged = text(originalProfile.callSign).toUpperCase() !== data.callSign;
     if (callChanged && data.callSign && !/^[A-Z0-9]{2,24}$/.test(data.callSign)) {
-      setError('Enter a valid amateur call sign without spaces or punctuation.'); return;
+      setMemberError('Enter a valid amateur call sign without spaces or punctuation.'); return;
     }
     const newLevel = Number(draft.certificationLevel);
-    const oldLevel = certifiedLevel(m);
+    const oldLevel = originalProfile.certificationLevel;
     const levelChanged = newLevel !== oldLevel;
     if (levelChanged && !canAward) {
-      setError('Only administrators can change certifications.');
+      setMemberError('Only administrators can change certifications.');
       return;
     }
     if (!Number.isInteger(newLevel) || newLevel < 0 || newLevel > 4) {
-      setError('Select a valid certification level.');
+      setMemberError('Select a valid certification level.');
       return;
     }
     if (levelChanged && text(reason).length < 8) {
-      setError('Enter a certification reason (at least 8 characters).');
+      setMemberError('Enter a certification reason (at least 8 characters).');
       return;
     }
     const advancing = newLevel > oldLevel;
     const awardOn = advancing ? dateForLevel(newLevel) : '';
     if(advancing){
-      if(awardHistory?.memberId!==m.id||!awardHistory.byLevel){setError('Award dates must load before recording a certification advancement.');return;}
-      if(!validAwardDate(awardOn)){setError('Enter a valid certification award date that is not in the future.');return;}
+      if(awardHistory?.memberId!==m.id||!awardHistory.byLevel){setMemberError('Award dates must load before recording a certification advancement.');return;}
+      if(!validAwardDate(awardOn)){setMemberError('Enter a valid certification award date that is not in the future.');return;}
       const known=Object.fromEntries(Object.entries(awardHistory.byLevel).map(([n,a])=>[n,a.awardedOn]));
       const problem=awardDateError({...known,[newLevel]:awardOn});
-      if(problem){setError(problem);return;}
+      if(problem){setMemberError(problem);return;}
     }
-    const changed = fields.some(k => text(m[k]) !== data[k]) || levelChanged;
-    if (!changed) {
+    const changed = fields.some(k => text(originalProfile[k]) !== data[k]) || levelChanged;
+    const contactValues = contactDraft && originalContact ? Object.fromEntries(contactKeys.map(k=>[k,text(contactDraft[k])])) : null;
+    const contactChanged = !!contactValues && contactKeys.some(k=>contactValues[k]!==originalContact.values[k]);
+    if (contactChanged && contactKeys.some(k=>contactValues[k].length>contactLimits[k])) {setMemberError('A contact field is too long.');return;}
+    if (contactChanged && contactValues.email && !/^[^\s@]+@[^\s@]+$/.test(contactValues.email)) {setMemberError('Enter a valid contact email address.');return;}
+    if (!changed && !contactChanged) {
       setEditingId(null);
-      setNotice('No changes to save.');
+      setMemberNotice('No changes to save.');
       return;
     }
     data.name = `${data.firstName} ${data.lastName}`;
@@ -232,7 +257,7 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
         const fresh = await getDocs(collection(db,'members'));
         if (fresh.docs.some(d=>d.id!==m.id && text(d.data().callSign).toUpperCase()===data.callSign)) throw new Error('This call sign is already assigned to another member.');
       }
-      if (levelChanged || callChanged) {
+      if (changed || contactChanged) {
         // Compare the award date audit before saving; preserve an existing date unless explicitly changed.
         let priorAward=null;
         if(advancing){
@@ -243,11 +268,21 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
           if(problem)throw new Error(problem);
         }
         await runTransaction(db,async batch=>{
-        const current=await batch.get(doc(db,'members',m.id));
-        if(!current.exists()||certifiedLevel(current.data())!==oldLevel||text(current.data().callSign)!==text(m.callSign))throw new Error('Member certification or call sign changed. Reopen the profile and try again.');
-        batch.update(doc(db, 'members', m.id), {...data, certificationLevel: newLevel});
+        const memberRef=doc(db,'members',m.id);
+        const privateRef=doc(db,'memberPrivate',m.id);
+        // All transaction reads precede writes. Contact fields remain in memberPrivate.
+        const current=changed ? await batch.get(memberRef) : null;
+        const privateSnap=contactChanged ? await batch.get(privateRef) : null;
+        if(changed && (!current.exists() || certifiedLevel(current.data())!==oldLevel || fields.some(k=>text(current.data()[k])!==text(originalProfile[k]))))throw new Error('Member information changed. Cancel and reopen the editor.');
+        if(contactChanged && (privateSnap.exists()!==originalContact.exists || contactKeys.some(k=>text(privateSnap.data()?.[k])!==originalContact.values[k])))throw new Error('Contact information changed. Cancel and reopen the editor.');
+        if(changed) batch.update(memberRef, {...data, certificationLevel: newLevel});
+        if(contactChanged){
+          const updated={...contactValues,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid};
+          if(privateSnap.exists()) batch.update(privateRef,updated);
+          else batch.set(privateRef,{...updated,memberId:m.id,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});
+        }
         if (callChanged) batch.set(doc(collection(db,'callSignChanges')), {
-          memberId:m.id, previousCallSign:text(m.callSign), newCallSign:data.callSign,
+          memberId:m.id, previousCallSign:text(originalProfile.callSign), newCallSign:data.callSign,
           changedBy:auth.currentUser.uid, changedAt:serverTimestamp(),
         });
         if (levelChanged)
@@ -263,15 +298,13 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
           memberId:m.id,level:newLevel,previousLevel:priorAward?.previousLevel??oldLevel,awardedOn:awardOn,source:'award',
         });
         });
-      } else {
-        await updateDoc(doc(db, 'members', m.id), data);
       }
       setEditingId(null);
       setReason('');
       setCallHistory(null);
-      setNotice(levelChanged ? 'Certification updated. Refresh All Statistics to publish recent awards.' : callChanged ? 'Call sign updated. Historical attendance preserved. Refresh All Statistics to update published rankings.' : '');
+      setMemberNotice((contactChanged ? 'Contact information saved. ' : '') + (levelChanged ? 'Certification updated. Refresh All Statistics to publish recent awards.' : callChanged ? 'Call sign updated. Historical attendance preserved. Refresh All Statistics to update published rankings.' : changed ? 'Member information saved.' : ''));
     } catch (err) {
-      setError(`Unable to save: ${err?.message || 'Unknown error'}`);
+      setMemberError(`Unable to save: ${err?.message || 'Unknown error'}`);
     } finally {
       setSaving(false);
     }
@@ -295,12 +328,19 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
             <td style={cell}>{engagement.ready ? engagement.byId[m.id]?.total ?? 0 : "—"}</td>
             <td style={cell}>{engagement.ready ? engagement.byId[m.id]?.allTime ?? 0 : "—"}</td>
             <td style={cell}>{archive ? <MembershipStatusTag member={m}/> : engagement.ready ? <EngagementTag status={engagement.byId[m.id]?.status}/> : "—"}</td>
-            <td style={cell}><button type="button" style={{whiteSpace:"nowrap",overflowWrap:"normal",wordBreak:"normal",minWidth:"max-content"}} aria-expanded={expandedId === m.id} onClick={() => {setExpandedId(expandedId === m.id ? null : m.id); setEditingId(null);}}>{expandedId === m.id ? 'Hide' : 'View'}</button></td>
+            <td style={cell}><button type="button" style={{whiteSpace:"nowrap",overflowWrap:"normal",wordBreak:"normal",minWidth:"max-content"}} aria-haspopup="dialog" disabled={saving} onClick={() => {setMemberError('');setMemberNotice('');setEditingId(null);setExpandedId(m.id);}}>View</button></td>
           </tr>
-          {expandedId === m.id && <tr><td colSpan={8} style={cell}>
-            {editingId === m.id ? <div style={{maxWidth: 850}}>
-              <h3>Edit {fullName(m)} ({m.id})</h3>
-              <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.75rem'}}>
+
+        </React.Fragment>)}</tbody>
+          </table></div>
+        </div>
+  );}
+
+  function renderMemberDetails(m) {
+    return <MemberDetailsDialog key={m.id} title={editingId === m.id ? `Edit ${fullName(m)}` : 'Member Details'} subtitle={m.id} onClose={closeMember} busy={saving} editing={editingId === m.id} error={memberError} notice={memberNotice}>
+      {editingId === m.id ? <div className="pact-member-edit">
+              <h3>Membership Information</h3>
+              <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 100%), 1fr))', gap: '0.75rem'}}>
                 {fields.map(k => <label key={k} style={{textTransform: 'none'}}>{({firstName:'First name',lastName:'Last name',callSign:'Amateur call sign',gmrsCallSign:'GMRS call sign',district:'District',neighborhood:'Neighborhood',licenseType:'License class'})[k]}
                   <input style={control} maxLength={120} value={draft[k] || ''} onChange={e => setDraft(s => ({...s, [k]: e.target.value}))}/>
                 </label>)}
@@ -311,19 +351,26 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
                     {Object.entries(LEVELS).map(([num, name]) => <option key={num} value={num}>Level {num} · {name}</option>)}
                   </select>
                 </label>
-                {Number(draft.certificationLevel)>certifiedLevel(m)&&<div style={{marginTop:'.7rem'}}>
+                {Number(draft.certificationLevel)>originalProfile?.certificationLevel&&<div style={{marginTop:'.7rem'}}>
                   {awardHistory?.error?<p role="alert">Award dates: {awardHistory.error}. Cancel and reopen to retry.</p>:awardHistory?.memberId!==m.id||!awardHistory?.byLevel?<p>Loading award dates…</p>:<label>Certification award date (required)
                     <input type="date" style={control} max={certificationDay()} value={dateForLevel(Number(draft.certificationLevel))} onChange={e=>setAwardDateDraft(old=>({...old,[Number(draft.certificationLevel)]:e.target.value}))}/>
                     <small>The official award date, not the date the final requirement was verified. Existing dates are preserved by default. For skipped levels, enter their original dates separately if known.</small>
                   </label>}
                 </div>}
-                {Number(draft.certificationLevel) !== certifiedLevel(m) && <label>Reason for certification change (required)
+                {Number(draft.certificationLevel) !== originalProfile?.certificationLevel && <label>Reason for certification change (required)
                   <textarea style={control} maxLength={500} rows={3} value={reason} onChange={e => setReason(e.target.value)} placeholder="Record the verified requirement, date, or correction."/>
                 </label>}
               </div>}
+              <section className="pact-member-edit-contact">
+                <h3>Contact Information</h3>
+                {contactDraft ? <div className="pact-member-edit-grid">
+                  {contactKeys.map(k=><label key={k}>{contactLabels[k]}<input style={control} type={k==='email'?'email':k==='phone'?'tel':'text'} maxLength={contactLimits[k]} disabled={saving} value={contactDraft[k]} onChange={e=>setContactDraft(old=>({...old,[k]:e.target.value}))}/></label>)}
+                </div> : <p>Contact information was unavailable when this editor opened. Cancel and reopen to edit contact fields. Membership fields may still be saved.</p>}
+                <small>Contact email is separate from the member's portal login email.</small>
+              </section>
               <div style={{display: 'flex', gap: '0.5rem', marginTop: '1rem'}}>
                 <button type="button" disabled={saving} onClick={() => save(m)}>{saving ? 'Saving…' : 'Save changes'}</button>
-                <button type="button" disabled={saving} onClick={() => setEditingId(null)}>Cancel</button>
+                <button type="button" disabled={saving} onClick={cancelEdit}>Cancel</button>
               </div>
             </div> : <div className="pact-member-dashboard">
               {/* PACT expanded member dashboard */}
@@ -337,7 +384,6 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
                   <div className="pact-member-kv"><span>Phone</span><strong>{contactCell(m.id,'phone')}</strong></div>
                   <div className="pact-member-kv"><span>Email</span><strong>{contactCell(m.id,'email')}</strong></div>
                   <div className="pact-member-kv"><span>Address</span><strong>{contactCell(m.id,'address')}</strong></div>
-                  {canEdit && contacts !== null && !contactError && <ContactEditor key={m.id} memberId={m.id} contact={contacts[m.id]}/>}
                 </section>
                 <section className="pact-member-card">
                   <h4>Membership Details</h4>
@@ -371,18 +417,15 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
               <section className="pact-member-card pact-member-actions">
                 <h4>Member Actions</h4>
                 <div className="pact-member-action-row">
-                  {canEdit && <button type="button" className="button button--primary button--sm" onClick={() => beginEdit(m)}>Edit member</button>}
-                  {role === 'admin' && isCurrentMember(m) && <button type="button" onClick={() => onEditLocation(m.id)}>Edit Location on Map</button>}
+                  {canEdit && <button type="button" className="button button--primary button--sm" disabled={saving} onClick={() => beginEdit(m)}>Edit member</button>}
+                  {role === 'admin' && isCurrentMember(m) && <button type="button" disabled={saving} onClick={() => {setExpandedId(null);setEditingId(null);onEditLocation(m.id);}}>Edit Location on Map</button>}
                   {canAward && text(m.callSign) && <button type="button" disabled={saving} onClick={() => importGuestAttendance(m)}>Import guest attendance</button>}
                 </div>
                 {!canAward && <p><small>Only administrators can change certification levels.</small></p>}
               </section>
             </div>}
-          </td></tr>}
-        </React.Fragment>)}</tbody>
-          </table></div>
-        </div>
-  );}
+    </MemberDetailsDialog>;
+  }
 
   const licensed = members.filter(m => Boolean(text(m.callSign)) ||
     ['technician', 'general', 'extra', 'amateur extra'].includes(text(m.licenseType).toLowerCase())).length;
@@ -450,6 +493,7 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
 
 
       {!loading && !error && <TeamCapabilities members={members} state={capabilities}/>}
+      {canEdit && selectedMember && renderMemberDetails(selectedMember)}
     </section>
   );
 }
@@ -534,49 +578,34 @@ function CreateMemberProfile({members,loading,onCreated}) {
   </section>;
 }
 
-// PACT contact editor — separate from membership and authentication records.
-function ContactEditor({memberId, contact}) {
-  const keys = ['phone','email','address','city'];
-  const limits = {phone:60,email:254,address:200,city:100};
-  const labels = {phone:'Phone number',email:'Email address',address:'Street address',city:'City'};
-  const [draft,setDraft] = useState(null);
-  const [original,setOriginal] = useState(null);
-  const [saving,setSaving] = useState(false);
-  const [message,setMessage] = useState('');
-  function start() {
-    const values = Object.fromEntries(keys.map(k=>[k,text(contact?.[k])]));
-    setOriginal({exists:!!contact,values}); setDraft(values); setMessage('');
-  }
-  async function saveContact(e) {
-    e.preventDefault();
-    if (saving || !draft || !original) return;
-    const values = Object.fromEntries(keys.map(k=>[k,text(draft[k])]));
-    if (keys.some(k=>values[k].length>limits[k])) {setMessage('A contact field is too long.'); return;}
-    setSaving(true); setMessage('');
-    try {
-      await runTransaction(db, async tx=>{
-        const ref = doc(db,'memberPrivate',memberId);
-        const snap = await tx.get(ref);
-        if (snap.exists()!==original.exists || keys.some(k=>text(snap.data()?.[k])!==original.values[k])) throw new Error('Contact information changed. Cancel and reopen the editor.');
-        const updated = {...values,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid};
-        if (snap.exists()) tx.update(ref,updated);
-        else tx.set(ref,{...updated,memberId,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});
-      });
-      setDraft(null); setOriginal(null); setMessage('Contact information saved.');
-    } catch(e) {setMessage(e.message||'Unable to save contact information.');}
-    finally {setSaving(false);}
-  }
-  return <div style={{marginTop:'.6rem'}}>
-    {!draft ? <button type="button" onClick={start}>Edit contact information</button> :
-      <form onSubmit={saveContact} style={{maxWidth:700}}>
-        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:'.65rem'}}>
-          {keys.map(k=><label key={k}>{labels[k]}<input style={control} type={k==='email'?'email':k==='phone'?'tel':'text'} maxLength={limits[k]} disabled={saving} value={draft[k]} onChange={e=>setDraft(old=>({...old,[k]:e.target.value}))}/></label>)}
-        </div>
-        <div style={{display:'flex',gap:'.5rem',marginTop:'.65rem'}}>
-          <button type="submit" disabled={saving}>{saving?'Saving…':'Save contact information'}</button>
-          <button type="button" disabled={saving} onClick={()=>{setDraft(null);setOriginal(null);setMessage('');}}>Cancel</button>
-        </div>
-      </form>}
-    {message && <p role="status">{message}</p>}
-  </div>;
+// Native modal supplies top-layer rendering, keyboard focus containment and inert background.
+function MemberDetailsDialog({title,subtitle,onClose,busy,editing,error,notice,children}) {
+  const dialogRef=useRef(null);
+  const scrollRef=useRef(null);
+  const closeRef=useRef(null);
+  useEffect(()=>{
+    const dialog=dialogRef.current;
+    const previous=document.activeElement;
+    const previousOverflow=document.body.style.overflow;
+    dialog.showModal();
+    document.body.style.overflow='hidden';
+    closeRef.current?.focus({preventScroll:true});
+    return ()=>{
+      if(dialog.open)dialog.close();
+      document.body.style.overflow=previousOverflow;
+      if(previous?.isConnected)previous.focus({preventScroll:true});
+    };
+  },[]);
+  useEffect(()=>{
+    if(scrollRef.current)scrollRef.current.scrollTop=0;
+  },[editing]);
+  return <dialog ref={dialogRef} className="pact-member-modal" aria-labelledby="pact-member-modal-title" onCancel={e=>{e.preventDefault();if(!busy)onClose();}}>
+    <header className="pact-member-modal-header">
+      <div><h2 id="pact-member-modal-title">{title}</h2><small>{subtitle}</small></div>
+      <button ref={closeRef} type="button" className="pact-member-modal-close" aria-label="Close member details" disabled={busy} onClick={onClose}>×</button>
+    </header>
+    {(error || notice) && <div className="pact-member-modal-feedback">{error && <p role="alert" className="pact-member-modal-error">{error}</p>}{notice && <p role="status" className="pact-member-modal-notice">{notice}</p>}</div>}
+    <div ref={scrollRef} className="pact-member-modal-body">{children}</div>
+    <footer className="pact-member-modal-footer"><button type="button" className="button button--secondary" disabled={busy} onClick={onClose}>Close</button></footer>
+  </dialog>;
 }
