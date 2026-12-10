@@ -66,6 +66,9 @@ function diagnosticMessage(label, error) {
 export default function Portal() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [welcomeLoginPending, setWelcomeLoginPending] = useState(false);
+  const [welcomeSignInUid, setWelcomeSignInUid] = useState(null);
+  const [welcomeFinishedUid, setWelcomeFinishedUid] = useState(null);
 
   const [authMode, setAuthMode] = useState('login');
   const [email, setEmail] = useState('');
@@ -86,6 +89,32 @@ export default function Portal() {
 
   const [tab, setTab] = useState('training');
 
+
+  const welcomeVisible = !!welcomeSignInUid && !loading &&
+    user?.uid === welcomeSignInUid && user.emailVerified &&
+    !!memberId && profileAuthorized && canAccessPortal(member);
+  // Keep the branded transition visible while the live membership check completes.
+  const welcomeAwaitingProfile = !!welcomeSignInUid &&
+    user?.uid === welcomeSignInUid && user.emailVerified &&
+    !!memberId && !!member && canAccessPortal(member) && !profileAuthorized;
+
+  // If server confirmation stalls, return to the existing access-status screen.
+  useEffect(() => {
+    if (!welcomeAwaitingProfile || loading) return;
+    const timer = window.setTimeout(() => setWelcomeSignInUid(null), 10000);
+    return () => window.clearTimeout(timer);
+  }, [welcomeAwaitingProfile, loading, welcomeSignInUid]);
+
+  const welcomeFirstName = member?.firstName?.trim() || member?.name?.trim().split(/\s+/)[0] || '';
+
+  useEffect(() => {
+    if (!welcomeVisible) return;
+    const timer = window.setTimeout(() => {
+      setWelcomeFinishedUid(welcomeSignInUid);
+      setWelcomeSignInUid(null);
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [welcomeVisible, welcomeSignInUid]);
 
   function reportError(label, error) {
     const result = diagnosticMessage(label, error);
@@ -127,6 +156,8 @@ export default function Portal() {
         setMessage('');
 
         if (!currentUser) {
+          setWelcomeSignInUid(null);
+          setWelcomeFinishedUid(null);
           setLoading(false);
           return;
         }
@@ -365,14 +396,17 @@ export default function Portal() {
         );
 
       } else {
-        await signInWithEmailAndPassword(
-          auth,
-          email,
-          password
+        setWelcomeLoginPending(true);
+        const signedIn = await signInWithEmailAndPassword(
+          auth, email, password
         );
+        setWelcomeFinishedUid(null);
+        setWelcomeSignInUid(signedIn.user.uid);
+        setWelcomeLoginPending(false);
       }
 
     } catch (error) {
+      setWelcomeLoginPending(false);
       reportError('Sign in', error);
     }
   }
@@ -404,13 +438,33 @@ export default function Portal() {
   // LOADING SCREEN
   // ====================================================
 
-  if (loading) {
+  if (loading || welcomeLoginPending || welcomeAwaitingProfile || welcomeVisible) {
     return (
       <Layout title="Member Portal">
-        <main className={styles.wrap}>
-          <h1>Member Portal</h1>
-          <p>Loading your account...</p>
-        </main>
+        <section
+          className={styles.welcomeScreen}
+          role="status"
+          aria-live="polite"
+        >
+          <div className={styles.welcomeContent}>
+            <img
+              src="/img/pact_logo_transparent.png"
+              alt=""
+              width="112"
+              height="112"
+            />
+            <h1>{welcomeVisible ? (welcomeFirstName ? `Welcome, ${welcomeFirstName}!` : 'Welcome!') : 'Member Portal'}</h1>
+            <p>Provo Auxiliary Communications Team</p>
+            <div
+              key={welcomeVisible ? 'greeting' : 'loading'}
+              className={styles.welcomeTrack}
+              aria-hidden="true"
+            >
+              <span />
+            </div>
+            <small>Loading your Member Portal...</small>
+          </div>
+        </section>
       </Layout>
     );
   }
@@ -587,7 +641,7 @@ export default function Portal() {
 
   return (
     <Layout title="Member Portal">
-      <main className={styles.wrap}>
+      <main className={`${styles.wrap} ${welcomeFinishedUid === user.uid ? styles.welcomeReveal : ''}`}>
 
         <header className={styles.header}>
           <div>
