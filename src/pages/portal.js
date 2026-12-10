@@ -4,7 +4,7 @@ import PermissionsAdministration from '../components/PermissionsAdministration';
 import PersonalReadiness from '../components/PersonalReadiness';
 import MemberCapabilities from '../components/MemberCapabilities';
 
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import Layout from '@theme/Layout';
 
 import {
@@ -70,6 +70,10 @@ export default function Portal() {
   const [authMode, setAuthMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showAuthPassword, setShowAuthPassword] = useState(false);
+  const passwordResetLock = useRef(false);
+  const [passwordResetState, setPasswordResetState] = useState('idle');
+  const [passwordResetNotice, setPasswordResetNotice] = useState('');
 
   const [message, setMessage] = useState('');
   const [diagnostics, setDiagnostics] = useState([]);
@@ -308,31 +312,33 @@ export default function Portal() {
   // ====================================================
 
   async function handlePasswordReset() {
+    if (passwordResetLock.current) return;
     setMessage('');
-
     const resetEmail = email.trim();
-
-    if (!resetEmail) {
-      setMessage(
-        'Please enter your email address above, then click Forgot Password.'
-      );
+    if (!resetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resetEmail)) {
+      setPasswordResetNotice('Enter a valid email address above, then select Forgot Password.');
       return;
     }
-
+    passwordResetLock.current = true;
+    setPasswordResetState('sending');
+    setPasswordResetNotice('Requesting password reset…');
+    const successNotice = 'Check your email inbox for a password reset link. If an account exists for the email address entered, you should receive an email shortly. Check your spam or junk folder if you do not see it.';
     try {
       await sendPasswordResetEmail(auth, resetEmail);
-
-      setMessage(
-        'If an account exists for this email address, a password reset email has been sent. Check your inbox and spam folder.'
-      );
-
+      setPasswordResetState('sent');
+      setPasswordResetNotice(successNotice);
     } catch (error) {
-      console.error('PACT PASSWORD RESET ERROR:', error);
-
-      setMessage(
-        'Unable to request password reset: ' +
-        errorMessage(error)
-      );
+      if (error?.code === 'auth/user-not-found') {
+        setPasswordResetState('sent');
+        setPasswordResetNotice(successNotice);
+      } else if (error?.code === 'auth/too-many-requests') {
+        setPasswordResetState('limited');
+        setPasswordResetNotice('Too many reset requests. Check your inbox and spam folder for an earlier email, or try again later.');
+      } else {
+        passwordResetLock.current = false;
+        setPasswordResetState('idle');
+        setPasswordResetNotice('Unable to request a password reset. Check your email address and connection, then try again.');
+      }
     }
   }
 
@@ -379,7 +385,7 @@ export default function Portal() {
     return (
       <Layout title="Member Portal">
         <main className={styles.wrap}>
-          <h1>PACT Member Portal</h1>
+          <h1>Member Portal</h1>
 
           <div className={styles.panel}>
             <h2>Firebase Configuration Required</h2>
@@ -402,7 +408,7 @@ export default function Portal() {
     return (
       <Layout title="Member Portal">
         <main className={styles.wrap}>
-          <h1>PACT Member Portal</h1>
+          <h1>Member Portal</h1>
           <p>Loading your account...</p>
         </main>
       </Layout>
@@ -417,14 +423,23 @@ export default function Portal() {
     return (
       <Layout title="Member Portal">
         <main className={styles.wrap}>
-          <h1>PACT Member Portal</h1>
-
-          <section className={styles.panel}>
+          <section className={`${styles.panel} ${styles.authPanel}`}>
+            <div className={styles.authBrand}>
+              <img src="/img/pact-logo.png" alt="Provo Auxiliary Communications Team logo" width="96" height="96" />
+              <h1>Member Portal</h1>
+              <p style={{ fontSize: '1.25rem', fontWeight: 600 }}>Provo Auxiliary Communications Team</p>
+            </div>
             <h2>
               {authMode === 'login'
                 ? 'Member Sign In'
                 : 'Create an Account'}
             </h2>
+            {authMode === 'register' && (
+              <div className={styles.authJoinNotice}>
+                <strong>Not a PACT member yet?</strong>
+                <p>Please <a href="/docs/get-involved/">apply to join PACT</a> before creating a Member Portal account. Creating an account does not register you as a PACT member.</p>
+              </div>
+            )}
 
             <form
               onSubmit={handleAuth}
@@ -443,19 +458,30 @@ export default function Portal() {
                 />
               </label>
 
-              <label>
-                Password
-
-                <input
-                  type="password"
-                  minLength="8"
-                  required
-                  value={password}
-                  onChange={event =>
-                    setPassword(event.target.value)
-                  }
-                />
-              </label>
+              <div className={styles.authPasswordGroup}>
+                <label htmlFor="pact-auth-password">Password</label>
+                <span className={styles.authPasswordField}>
+                  <input
+                    id="pact-auth-password"
+                    type={showAuthPassword ? 'text' : 'password'}
+                    autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+                    minLength="8"
+                    required
+                    value={password}
+                    onChange={event => setPassword(event.target.value)}
+                  />
+                  <button type="button" className={styles.authPasswordToggle}
+                    aria-label={showAuthPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showAuthPassword}
+                    onClick={() => setShowAuthPassword(value => !value)}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                      <circle cx="12" cy="12" r="3" />
+                      {showAuthPassword && <path d="M3 3l18 18" />}
+                    </svg>
+                  </button>
+                </span>
+              </div>
 
 
 <button
@@ -472,27 +498,29 @@ export default function Portal() {
     type="button"
     className={styles.linkButton}
     onClick={handlePasswordReset}
+    disabled={passwordResetState !== 'idle'}
   >
-    Forgot Password?
+    {passwordResetState === 'sending' ? 'Sending…' : passwordResetState === 'sent' ? 'Password reset requested' : passwordResetState === 'limited' ? 'Reset temporarily unavailable' : 'Forgot Password?'}
   </button>
+)}
+{authMode === 'login' && passwordResetNotice && (
+  <p role="status" aria-live="polite" className={`${styles.authResetNotice} ${passwordResetState === 'sent' ? styles.authResetSuccess : ''}`}>
+    {passwordResetNotice}
+  </p>
 )}
 
             </form>
 
-            <button
-              className={styles.linkButton}
-              onClick={() =>
-                setAuthMode(
-                  authMode === 'login'
-                    ? 'register'
-                    : 'login'
-                )
-              }
-            >
-              {authMode === 'login'
-                ? 'Need an account? Register'
-                : 'Already registered? Sign in'}
-            </button>
+            <div className={styles.authSwitch}>
+              <span>{authMode === 'login' ? "Don't have an account?" : 'Already have an account?'}</span>
+              <button type="button" className={styles.linkButton}
+                onClick={() => {
+                  setShowAuthPassword(false);
+                  setAuthMode(authMode === 'login' ? 'register' : 'login');
+                }}>
+                {authMode === 'login' ? 'Create an Account' : 'Sign In'}
+              </button>
+            </div>
 
             {message && (
               <p role="status">{message}</p>
