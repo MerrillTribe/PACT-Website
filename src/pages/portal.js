@@ -997,7 +997,7 @@ function Training({member, memberId}) {
                         const request = latestRequirementClaims.get(item.id);
                         const status = request?.status;
                         const attendanceComplete = Boolean(attendance && attendance.done >= attendance.required);
-                        const completed = awarded || (item.type === 'prerequisite' && Number.isInteger(item.prerequisiteLevel) && item.prerequisiteLevel > 0 && currentLevel >= item.prerequisiteLevel) || attendanceComplete || status === 'verified';
+                        const completed = awarded || (item.id === '1.1' && Boolean(memberId)) || (item.type === 'prerequisite' && Number.isInteger(item.prerequisiteLevel) && item.prerequisiteLevel > 0 && currentLevel >= item.prerequisiteLevel) || attendanceComplete || status === 'verified';
 
                         const badgeStatus = completed
                           ? 'verified'

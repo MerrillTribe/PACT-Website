@@ -280,7 +280,7 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
   function renderGroup(group,archive=false){return (
         <div key={group.label} style={{marginBottom: '1.5rem'}}>
           {!archive && <h3>{group.label} ({group.rows.length})</h3>}
-          <div style={{overflowX: 'auto'}}><table className="table table--striped" style={{display:'table',width:'100%',tableLayout:'fixed'}}>
+          <div style={{overflowX: 'auto'}}><table className="table table--striped" style={{display:'table',width:'100%',tableLayout:'fixed',minWidth:'900px'}}>
         <colgroup>{[20,8,12,15,11,11,16,7].map((w,i)=><col key={i} style={{width:w+'%'}}/>)}</colgroup>
         <thead><tr><th style={cell}>Member</th><th style={cell}>Call sign</th><th style={cell}>District</th><th style={cell}>Certification</th><th style={cell} title="Verified participation records in the last 90 days">Recent Participation</th><th style={cell}>All Time Participation</th><th style={cell}>{archive ? 'Membership status' : 'Engagement'}</th><th style={cell}>Details</th></tr></thead>
         <tbody>{group.rows.map(m => <React.Fragment key={m.id}>
@@ -295,7 +295,7 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
             <td style={cell}>{engagement.ready ? engagement.byId[m.id]?.total ?? 0 : "—"}</td>
             <td style={cell}>{engagement.ready ? engagement.byId[m.id]?.allTime ?? 0 : "—"}</td>
             <td style={cell}>{archive ? <MembershipStatusTag member={m}/> : engagement.ready ? <EngagementTag status={engagement.byId[m.id]?.status}/> : "—"}</td>
-            <td style={cell}><button type="button" aria-expanded={expandedId === m.id} onClick={() => {setExpandedId(expandedId === m.id ? null : m.id); setEditingId(null);}}>{expandedId === m.id ? 'Hide' : 'View'}</button></td>
+            <td style={cell}><button type="button" style={{whiteSpace:"nowrap",overflowWrap:"normal",wordBreak:"normal",minWidth:"max-content"}} aria-expanded={expandedId === m.id} onClick={() => {setExpandedId(expandedId === m.id ? null : m.id); setEditingId(null);}}>{expandedId === m.id ? 'Hide' : 'View'}</button></td>
           </tr>
           {expandedId === m.id && <tr><td colSpan={8} style={cell}>
             {editingId === m.id ? <div style={{maxWidth: 850}}>

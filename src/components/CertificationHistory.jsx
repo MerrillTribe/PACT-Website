@@ -64,6 +64,6 @@ export default function CertificationHistory({member,role}) {
     </>}
     {error&&<p role="alert" style={{color:'var(--ifm-color-danger)'}}>{error}</p>}{message&&<p role="status">{message}</p>}
     <div style={{marginTop:'.8rem'}}><button type="button" className="button button--secondary button--sm" onClick={()=>setShowProgress(v=>!v)}>{showProgress?'Hide':'Review'} certification progress</button></div>
-    {showProgress&&<>{current===0&&<p><small>Level 1 registration and Telegram participation still require manual confirmation before awarding certification.</small></p>}<TrainingProgress memberId={member.id} currentLevel={current}/></>}
+    {showProgress&&<>{current===0&&<p><small>PACT registration is verified automatically. Telegram participation still requires manual confirmation before awarding certification.</small></p>}<TrainingProgress memberId={member.id} currentLevel={current}/></>}
   </section>;
 }

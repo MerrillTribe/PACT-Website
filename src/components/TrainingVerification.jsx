@@ -21,6 +21,7 @@ const REQUIREMENTS = LEVELS.flatMap(level =>
 );
 
 function requirementAction(item) {
+  if (item.id === '1.1') return 'Verified automatically from PACT membership';
   if (item.type === 'prerequisite') return 'Based on previously awarded certification or leadership review';
   if (item.type === 'net' || item.type === 'netcontrol') return 'Recorded automatically by Net Control';
   if (item.type === 'interface' || item.type === 'exercise') return 'Use My Participation Requests';
@@ -120,7 +121,7 @@ export function TrainingProgress({memberId, currentLevel = 0}) {
   const totalsByLevel = LEVELS.map(group => {
     const items = group.items.filter(item => !item.optional);
     const awarded = group.level <= level;
-    const isDone = item => awarded ||
+    const isDone = item => awarded || (item.id === '1.1' && Boolean(memberId)) ||
       (item.type === 'prerequisite' && Number.isInteger(item.prerequisiteLevel) && item.prerequisiteLevel > 0 && level >= item.prerequisiteLevel) ||
       (ELIGIBLE_TYPES.has(item.type) && verifiedIds.has(item.id)) ||
       (netProgress[item.id] && netProgress[item.id].done >= netProgress[item.id].required) ||
