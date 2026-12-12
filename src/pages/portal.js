@@ -39,7 +39,7 @@ import MemberRoster from '../components/MemberRoster';
 import PactLeaderboard, {LeaderboardPublisher} from '../components/PactLeaderboard';
 import MembershipMap from '../components/MembershipMap';
 import AccountApprovals from '../components/AccountApprovals';
-import {TrainingVerification, TrainingReview, TrainingProgress} from '../components/TrainingVerification';
+import {RequirementRequestHistory, TrainingReview, TrainingProgress, InlineRequirementRequest, isMemberSubmittable} from '../components/TrainingVerification';
 import NetAttendanceManager from '../components/NetAttendanceManager';
 import GroupAttendanceManager from '../components/GroupAttendanceManager';
 import {calculateNetProgress} from '../lib/netProgress';
@@ -1002,9 +1002,13 @@ function Training({member, memberId}) {
   const [netError, setNetError] = useState('');
   const [requirementClaims, setRequirementClaims] = useState([]);
   const [requirementError, setRequirementError] = useState('');
+  const [requirementReady,setRequirementReady]=useState(false);
+  const [inlineRequest,setInlineRequest]=useState('');
 
+  useEffect(()=>{setInlineRequest('');},[memberId]);
   // Keep requirement status in sync with the verification request panel.
   useEffect(() => {
+    setRequirementReady(false);
     if (!db || !memberId) {
       setRequirementClaims([]);
       return;
@@ -1015,8 +1019,9 @@ function Training({member, memberId}) {
       snapshot => {
         setRequirementClaims(snapshot.docs.map(item => ({id: item.id, ...item.data()})));
         setRequirementError('');
+        setRequirementReady(true);
       },
-      error => setRequirementError(error.message || 'Unable to load requirement requests.'),
+      error => {setRequirementReady(false);setRequirementError(error.message || 'Unable to load requirement requests.');},
     );
   }, [memberId]);
 
@@ -1025,7 +1030,7 @@ function Training({member, memberId}) {
     const previous = latestRequirementClaims.get(claim.requirementId);
     const timestamp = claim.createdAt?.toMillis?.() || 0;
     const previousTimestamp = previous?.createdAt?.toMillis?.() || 0;
-    if (!previous || timestamp >= previousTimestamp) {
+    if (!previous || (previous.status !== 'verified' && (claim.status === 'verified' || (claim.status === 'pending' && previous.status !== 'pending') || (previous.status !== 'pending' && timestamp >= previousTimestamp) || (claim.status === 'pending' && timestamp >= previousTimestamp)))) {
       latestRequirementClaims.set(claim.requirementId, claim);
     }
   }
@@ -1044,12 +1049,14 @@ function Training({member, memberId}) {
   return (
     <section>
       <h1>My Training</h1>
+
       <p>Review certification requirements, monitor your progress, and submit completed activities for verification.</p>
       <TrainingProgress memberId={memberId} currentLevel={currentLevel} />
       {netError && <p role="alert">Net attendance: {netError}</p>}
       {claimsError && <p role="alert">Participation records: {claimsError}</p>}
       {requirementError && <p role="alert">Requirement requests: {requirementError}</p>}
       <h2>Certification Requirements</h2>
+      <p>Use Request Verification next to a completed eligible requirement to submit it for leadership review.</p>
       <div className="pact-training-grid">
         {LEVELS.map(group => {
           const awarded = group.level <= currentLevel;
@@ -1082,6 +1089,8 @@ function Training({member, memberId}) {
                         const attendanceComplete = Boolean(attendance && attendance.done >= attendance.required);
                         const completed = awarded || (item.id === '1.1' && Boolean(memberId)) || (item.type === 'prerequisite' && Number.isInteger(item.prerequisiteLevel) && item.prerequisiteLevel > 0 && currentLevel >= item.prerequisiteLevel) || attendanceComplete || status === 'verified';
 
+                        const canRequest = !completed && isMemberSubmittable(item) &&
+                          !requirementClaims.some(c => c.requirementId === item.id && c.status === 'pending');
                         const badgeStatus = completed
                           ? 'verified'
                           : status === 'pending'
@@ -1111,6 +1120,13 @@ function Training({member, memberId}) {
                                 <span className={`pact-request-status pact-request-status--${badgeStatus} pact-training-inline-status`}>
                                   {badgeLabel}
                                 </span>
+                                {canRequest && (
+                                  <button type="button" className="button button--outline button--primary button--sm pact-inline-request-button"
+                                    disabled={!requirementReady} aria-expanded={inlineRequest === item.id}
+                                    onClick={()=>setInlineRequest(old=>old===item.id?'':item.id)}>
+                                    {requirementError ? 'Verification unavailable' : !requirementReady ? 'Loading verification status...' : inlineRequest===item.id ? 'Close Request' : 'Request Verification'}
+                                  </button>
+                                )}
                               </div>
                               {attendance && !awarded && (
                                 <p><small>Verified activities: {attendance.done} / {attendance.required}</small></p>
@@ -1122,6 +1138,14 @@ function Training({member, memberId}) {
                                 <ul>{item.details.map(detail => <li key={detail}>{detail}</li>)}</ul>
                               )}
                               {item.note && <p><small>{item.note}</small></p>}
+                              {!completed && status === 'rejected' && request?.reviewNote && (
+                                <p className="pact-requirement-feedback"><small><strong>Leadership feedback:</strong> {request.reviewNote}</small></p>
+                              )}
+
+
+                              {canRequest && inlineRequest === item.id && requirementReady && (
+                                <InlineRequirementRequest key={`${memberId}-${item.id}`} memberId={memberId} item={item} onClose={()=>setInlineRequest('')}/>
+                              )}
                             </div>
                           </div>
                         );
@@ -1134,13 +1158,11 @@ function Training({member, memberId}) {
           );
         })}
       </div>
-      <div className="pact-training-requests-grid">
-        <div className="pact-training-request-column">
-          <TrainingVerification memberId={memberId} currentLevel={currentLevel} />
-        </div>
+      <div className="pact-training-requests-grid pact-training-requests-stacked">
         <div className="pact-training-request-column">
           <Participation memberId={memberId} user={auth?.currentUser} claims={claims} claimsReady={claimsReady} inline />
         </div>
+        <RequirementRequestHistory claims={requirementClaims} ready={requirementReady} error={requirementError} />
       </div>
       
     </section>

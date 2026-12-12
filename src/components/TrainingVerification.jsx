@@ -1,7 +1,9 @@
 import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   addDoc,
+  getDocsFromServer,
+  setDoc,
   collection,
   doc,
   query,
@@ -15,18 +17,11 @@ import {calculateNetProgress} from '../lib/netProgress';
 import {calculateParticipationProgress} from '../lib/participationProgress';
 
 const MANUAL_TYPES = new Set(['equipment', 'course', 'visit']);
-const isMemberSubmittable = item => item.id === '1.2' || MANUAL_TYPES.has(item.type);
+export const isMemberSubmittable = item => item.id === '1.2' || MANUAL_TYPES.has(item.type);
 const REQUIREMENTS = LEVELS.flatMap(level =>
   level.items.map(item => ({...item, level: level.level, levelName: level.name}))
 );
 
-function requirementAction(item) {
-  if (item.id === '1.1') return 'Verified automatically from PACT membership';
-  if (item.type === 'prerequisite') return 'Based on previously awarded certification or leadership review';
-  if (item.type === 'net' || item.type === 'netcontrol') return 'Recorded automatically by Net Control';
-  if (item.type === 'interface' || item.type === 'exercise') return 'Use My Participation Requests';
-  return 'Request verification';
-}
 const LABELS = {
   pending: 'Pending verification',
   verified: 'Verified',
@@ -115,7 +110,7 @@ export function TrainingProgress({memberId, currentLevel = 0}) {
     const prior = latestClaims.get(claim.requirementId);
     if (!prior || (claim.createdAt?.toMillis?.() || 0) >= (prior.createdAt?.toMillis?.() || 0)) latestClaims.set(claim.requirementId, claim);
   }
-  const pendingIds = new Set([...latestClaims].filter(([,claim])=>claim.status==='pending').map(([id])=>id));
+  const pendingIds = new Set(claims.filter(claim=>claim.status==='pending').map(claim=>claim.requirementId));
   const netProgress = calculateNetProgress(nets, level);
   const participationProgress = calculateParticipationProgress(participationClaims, level);
   const totalsByLevel = LEVELS.map(group => {
@@ -193,152 +188,42 @@ export function TrainingProgress({memberId, currentLevel = 0}) {
   );
 }
 
-export function TrainingVerification({memberId, currentLevel = 0}) {
-  const [claims, setClaims] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [selectedId, setSelectedId] = useState('');
-  const [completedOn, setCompletedOn] = useState('');
-  const [notes, setNotes] = useState('');
-
-  const level = Math.min(4, Math.max(0, Number(currentLevel) || 0));
-  const eligible = useMemo(() => {
-    const minimumLevel = level <= 1 ? 1 : level + 1;
-    return REQUIREMENTS.filter(item => item.level >= minimumLevel);
-  }, [level]);
-
-  useEffect(() => {
-    setSelectedId('');
-    setNotes('');
-    setCompletedOn('');
-  }, [memberId, level]);
-
-  useEffect(() => {
-    if (!db || !memberId) return;
-    setLoading(true);
-    setError('');
-    const q = query(
-      collection(db, 'trainingClaims'),
-      where('memberId', '==', memberId)
-    );
-    return onSnapshot(q, snapshot => {
-      setClaims(snapshot.docs.map(item => ({id: item.id, ...item.data()})));
-      setLoading(false);
-    }, e => {
-      setError(e.message || 'Could not load training requests.');
-      setLoading(false);
-    });
-  }, [memberId]);
-
-  const newestByRequirement = useMemo(() => {
-    const result = new Map();
-    for (const claim of claims) {
-      const old = result.get(claim.requirementId);
-      const time = claim.createdAt?.toMillis?.() || 0;
-      const oldTime = old?.createdAt?.toMillis?.() || 0;
-      if (!old || time >= oldTime) result.set(claim.requirementId, claim);
-    }
-    return result;
-  }, [claims]);
-
-  async function submit(event) {
-    event.preventDefault();
-    setNotice('');
-    setError('');
-    const requirement = eligible.find(item => item.id === selectedId && isMemberSubmittable(item));
-    const prior = newestByRequirement.get(selectedId);
-    const user = auth?.currentUser;
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    if (!requirement || !user) return setError('Sign in and select a valid requirement.');
-    if (prior?.status === 'pending' || prior?.status === 'verified') {
-      return setError('This requirement is already pending or verified.');
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(completedOn) || completedOn > today) {
-      return setError('Enter a valid completion date that is not in the future.');
-    }
-    if (notes.trim().length > 1000) return setError('Notes cannot exceed 1,000 characters.');
-    setBusy(true);
-    try {
-      await addDoc(collection(db, 'trainingClaims'), {
-        memberId,
-        requirementId: requirement.id,
-        kind: requirement.type,
-        completionDate: completedOn,
-        notes: notes.trim(),
-        submittedBy: user.uid,
-        status: 'pending',
-        createdAt: serverTimestamp(),
-      });
-      setSelectedId('');
-      setCompletedOn('');
-      setNotes('');
-      setNotice('Requirement submitted for leadership verification.');
-    } catch (e) {
-      setError(e.message || 'Submission failed.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
+// Read-only history uses the parent checklist's existing live snapshot.
+export function RequirementRequestHistory({claims, ready, error}) {
+  const ordered = [...claims].sort((a, b) =>
+    (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)
+  );
   return (
-    <section className="pact-requirement-verification">
-      <h2>My Requirement Requests</h2>
-      <p>All numbered requirements are listed. Telegram group membership, equipment, courses, and EOC visits can be submitted here. Net check-ins are recorded by Net Control. Participation in events, meetings, and exercises is reported in My Participation Requests.</p>
-      {error && <p role="alert" style={{color: 'var(--ifm-color-danger-dark)'}}>{error}</p>}
-      {notice && <p role="status">{notice}</p>}
-      {eligible.length === 0 ? (
-        <p>You have reached Level 4. No additional certification levels are available.</p>
-      ) : (
-        <form onSubmit={submit} style={{display: 'grid', gap: '0.8rem', padding: '1rem', border: '1px solid var(--ifm-color-emphasis-300)', borderRadius: '8px'}}>
-          <h3>Request requirement verification</h3>
-          <label>
-            Requirement
-            <select required value={selectedId} onChange={e => setSelectedId(e.target.value)} style={{display: 'block', width: '100%', padding: '0.6rem'}}>
-              <option value="">Select a requirement</option>
-              {LEVELS.filter(group => eligible.some(item => item.level === group.level)).map(group => (
-                <optgroup key={group.level} label={`Level ${group.level} — ${group.name}`}>
-                  {eligible.filter(item => item.level === group.level).map(item => {
-                    const claim = newestByRequirement.get(item.id);
-                    return (
-                      <option key={item.id} value={item.id} disabled={!isMemberSubmittable(item) || claim?.status === 'pending' || claim?.status === 'verified'}>
-                        {item.id} — {item.title}{item.optional ? ' (optional)' : ''}{!isMemberSubmittable(item) ? ` — ${requirementAction(item)}` : ''}{claim ? ` — ${LABELS[claim.status] || claim.status}` : ''}
-                      </option>
-                    );
-                  })}
-                </optgroup>
-              ))}
-            </select>
-          </label>
-          <label>
-            Date completed or obtained
-            <input type="date" required value={completedOn} max={(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })()} onChange={e => setCompletedOn(e.target.value)} style={{display: 'block', padding: '0.6rem'}} />
-          </label>
-          <label>
-            Notes or certificate details (do not include sensitive information)
-            <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3} maxLength={1000} placeholder="e.g., course completion date, certificate reference, or equipment details" style={{display: 'block', width: '100%', padding: '0.6rem'}} />
-          </label>
-          <button type="submit" disabled={busy || !selectedId} className="button button--primary">
-            {busy ? 'Submitting…' : 'Request Verification'}
-          </button>
-        </form>
-      )}
-      <h3 style={{marginTop: '1.4rem'}}>Pending Requirement Verification</h3>
-      {loading ? <p>Loading requests…</p> : !claims.some(claim => claim.status === 'pending') ? <p>No requirement requests awaiting verification.</p> : (
-        <ul>
-          {claims.filter(claim => claim.status === 'pending').sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)).map(claim => (
-            <li key={claim.id}>
-              <strong>{claim.requirementId}</strong> — {REQUIREMENTS.find(item => item.id === claim.requirementId)?.title || 'Requirement'}
-              {' '}<span className={`pact-request-status pact-request-status--${['pending','verified','rejected'].includes(claim.status) ? claim.status : 'pending'}`}>{LABELS[claim.status] || claim.status}</span>
-              {claim.completionDate ? ` · ${formatDate(claim.completionDate)}` : ''}
-              {claim.reviewNote ? <div><small>Leadership note: {claim.reviewNote}</small></div> : null}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <details className="pact-training-request-column pact-requirement-history">
+      <summary className="pact-training-summary pact-history-summary">
+        <span className="pact-history-chevron" aria-hidden="true" />
+        <span className="pact-history-heading">
+          <strong>Requirement Request History</strong>
+          <small>Previous submissions, verification results, and leadership feedback</small>
+        </span>
+        {ready && <span className="pact-history-count">{claims.length} {claims.length === 1 ? 'record' : 'records'}</span>}
+      </summary>
+      <div className="pact-training-details">
+        {error ? <p role="alert">Unable to load requirement history: {error}</p> : !ready ? <p>Loading requests...</p> : ordered.length === 0 ? <p>No requirement verification records yet.</p> : (
+          <div className="pact-request-list">
+            {ordered.map(claim => (
+              <div key={claim.id} className="pact-request-item pact-history-item">
+                <div>
+                  <strong>{claim.requirementId} &mdash; {REQUIREMENTS.find(item => item.id === claim.requirementId)?.title || 'Requirement'}</strong>
+                  {claim.completionDate && <small>Completed: {formatDate(claim.completionDate)}</small>}
+                  {claim.source === 'leadershipDirect' && <small>Recorded directly by leadership</small>}
+                  {claim.notes && <p><small>Submission notes: {claim.notes}</small></p>}
+                  {claim.reviewNote && <p><small>Leadership feedback: {claim.reviewNote}</small></p>}
+                </div>
+                <span className={`pact-request-status pact-request-status--${['pending','verified','rejected'].includes(claim.status) ? claim.status : 'unverified'}`}>
+                  {LABELS[claim.status] || claim.status || 'Unknown'}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -440,4 +325,78 @@ export function TrainingReview({role = 'leader'}) {
       )}
     </section>
   );
+}
+
+// Both member entry points share the existing trainingClaims schema.
+const todayLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+async function freshClaims(memberId) {
+  const snap = await getDocsFromServer(query(collection(db,'trainingClaims'),where('memberId','==',memberId)));
+  return snap.docs.map(d=>({id:d.id,...d.data()}));
+}
+function checkDate(value) {
+  const date = new Date(value+'T00:00:00Z');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==value || value>todayLocal()) throw new Error('Enter a valid completion date that is not in the future.');
+}
+async function submitMemberRequirement(memberId, requirement, completedOn, notes) {
+  const user=auth.currentUser;
+  if(!user || !isMemberSubmittable(requirement)) throw new Error('Select an eligible requirement.');
+  checkDate(completedOn);
+  if(notes.trim().length>1000) throw new Error('Notes cannot exceed 1,000 characters.');
+  const claims=await freshClaims(memberId);
+  if(claims.some(c=>c.requirementId===requirement.id && ['verified','pending'].includes(c.status))) throw new Error('This requirement is already pending or verified.');
+  await addDoc(collection(db,'trainingClaims'),{memberId,requirementId:requirement.id,kind:requirement.type,completionDate:completedOn,notes:notes.trim(),submittedBy:user.uid,status:'pending',createdAt:serverTimestamp()});
+}
+const formStyle={display:'grid',gap:'.65rem',padding:'.8rem',border:'1px solid var(--ifm-color-emphasis-300)',borderRadius:8,marginTop:'.65rem'};
+const fieldStyle={display:'block',width:'100%',maxWidth:'100%',padding:'.5rem',boxSizing:'border-box'};
+export function InlineRequirementRequest({memberId,item,onClose}) {
+  const [date,setDate]=useState(''),[notes,setNotes]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[done,setDone]=useState(false);
+  async function submit(e){e.preventDefault();if(busy||done)return;setBusy(true);setError('');try{await submitMemberRequirement(memberId,item,date,notes);setDone(true);}catch(e){setError(e.message||'Submission failed.');}finally{setBusy(false);}}
+  if(done)return <p role="status">Requirement submitted for leadership verification.</p>;
+  return <form onSubmit={submit} style={formStyle}>
+    <label>Date completed<input type="date" required max={todayLocal()} value={date} onChange={e=>setDate(e.target.value)} disabled={busy} style={fieldStyle}/></label>
+    <label>Notes (optional)<textarea rows={2} maxLength={1000} value={notes} onChange={e=>setNotes(e.target.value)} disabled={busy} style={fieldStyle}/></label>
+    {error&&<p role="alert">{error}</p>}
+    <div style={{display:'flex',gap:'.5rem',flexWrap:'wrap'}}><button className="button button--primary button--sm" type="submit" disabled={busy}>{busy?'Submitting…':'Submit Request'}</button><button type="button" disabled={busy} onClick={onClose}>Cancel</button></div>
+  </form>;
+}
+export function DirectRequirementVerification({member,role,ownMemberId}) {
+  const [open,setOpen]=useState(false),[claims,setClaims]=useState(null),[id,setId]=useState(''),[date,setDate]=useState(''),[notes,setNotes]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const memberId=member.id;
+  const level=Number(member.certificationLevel||0);
+  const eligible=REQUIREMENTS.filter(i=>isMemberSubmittable(i)&&i.level>level);
+  const verified=i=>claims?.some(c=>c.requirementId===i.id&&c.status==='verified');
+  const pending=claims?.find(c=>c.requirementId===id&&c.status==='pending');
+  async function load(){setOpen(true);setBusy(true);setError('');setNotice('');try{setClaims(await freshClaims(memberId));}catch(e){setError(e.message);}finally{setBusy(false);}}
+  async function record(e){e.preventDefault();if(busy)return;setBusy(true);setError('');setNotice('');try{
+    const user=auth.currentUser, item=eligible.find(i=>i.id===id);
+    if(!user||!item||!notes.trim()||notes.trim().length>500)throw new Error('Select a requirement and enter verification notes (maximum 500 characters).');
+    if(!['admin','leader'].includes(role)||(role!=='admin'&&ownMemberId===memberId))throw new Error('Another leader must verify your requirement.');
+    const fresh=await freshClaims(memberId), matches=fresh.filter(c=>c.requirementId===id);
+    if(matches.some(c=>c.status==='verified'))throw new Error('This requirement is already verified.');
+    const awaiting=matches.filter(c=>c.status==='pending');
+    if(awaiting.length){
+      if(awaiting.length>1)throw new Error('Multiple pending requests exist. Resolve them in Pending Training Verifications.');
+      if(!pending||pending.id!==awaiting[0].id){setClaims(fresh);throw new Error('A pending request was found. Review its completion date and approve it instead.');}
+      await updateDoc(doc(db,'trainingClaims',awaiting[0].id),{status:'verified',reviewedBy:user.uid,reviewedAt:serverTimestamp(),reviewNote:notes.trim()});
+    }else{
+      if(pending)throw new Error('The pending request changed. Close and reopen to refresh.');
+      checkDate(date);
+      await setDoc(doc(db,'trainingClaims',`direct_${memberId}_${item.id}`),{memberId,requirementId:item.id,kind:item.type,completionDate:date,notes:'',submittedBy:user.uid,status:'verified',createdAt:serverTimestamp(),reviewedBy:user.uid,reviewedAt:serverTimestamp(),reviewNote:notes.trim(),source:'leadershipDirect'});
+    }
+    setClaims(fresh.filter(c=>c.requirementId!==id).concat([{requirementId:id,status:'verified'}]));setId('');setDate('');setNotes('');setNotice('Requirement verified. Certification level is unchanged.');
+  }catch(e){setError(e.message||'Verification failed.');}finally{setBusy(false);}}
+  if(!['admin','leader'].includes(role)||(role!=='admin'&&ownMemberId===memberId)||!eligible.length)return null;
+  return <div className={`pact-direct-verification${open ? ' pact-direct-verification--open' : ''}`}>
+    {!open?<button type="button" onClick={load}>Verify Requirement</button>:<form onSubmit={record} style={formStyle}>
+      <h4>Record Requirement Verification</h4>
+      {claims===null?<p>{busy?'Loading requirements…':'Unable to load requirements.'}</p>:<>
+        <label>Requirement<select required style={fieldStyle} disabled={busy} value={id} onChange={e=>{setId(e.target.value);setDate('');setNotes('');setNotice('');}}><option value="">Select a requirement</option>{eligible.map(i=><option key={i.id} value={i.id} disabled={verified(i)}>{i.id} — {i.title}{verified(i)?' — Verified':claims.some(c=>c.requirementId===i.id&&c.status==='pending')?' — Pending request':''}</option>)}</select></label>
+        {pending?<p>Existing request · Completed {formatDate(pending.completionDate)}{pending.notes?' · '+pending.notes:''}. This action approves the existing request.</p>:<label>Date completed<input required type="date" max={todayLocal()} style={fieldStyle} value={date} disabled={busy} onChange={e=>setDate(e.target.value)}/></label>}
+        <label>Verification notes (required)<textarea required maxLength={500} rows={3} style={fieldStyle} value={notes} disabled={busy} onChange={e=>setNotes(e.target.value)}/></label>
+        <button type="submit" className="button button--primary button--sm" disabled={busy||!id||!notes.trim()}>{busy?'Saving…':pending?'Approve Existing Request':'Record Verification'}</button>
+      </>}
+      {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+      <button type="button" disabled={busy} onClick={()=>{setOpen(false);setClaims(null);setId('');setDate('');setNotes('');setError('');setNotice('');}}>Close Verification</button>
+    </form>}
+  </div>;
 }

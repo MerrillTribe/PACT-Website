@@ -259,3 +259,51 @@
 .pact-ready-chips{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:.35rem}
 .pact-ready-chips>span{background:var(--ifm-color-emphasis-100);border:1px solid var(--ifm-color-emphasis-200);border-radius:999px;padding:.2rem .55rem;font-size:.8rem}
 @media(max-width:600px){.pact-ready-overview{grid-template-columns:1fr;gap:1rem}.pact-ready-group summary{grid-template-columns:.7rem minmax(0,1fr)}.pact-ready-group summary>.pact-request-status{grid-column:2;justify-self:start}.pact-ready-outstanding li{align-items:flex-start;flex-wrap:wrap}}
+
+/* PACT inline verification action R4 */
+.pact-training-requirement-heading > .pact-inline-request-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: normal;
+  max-width: 100%;
+  min-height: 32px;
+  flex: 0 1 auto;
+}
+.pact-inline-request-button:disabled { cursor: not-allowed; }
+
+/* PACT training history layout */
+.pact-training-requests-grid.pact-training-requests-stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pact-requirement-history > summary > strong { font-size: 1.15rem; }
+.pact-history-item > div { min-width: 0; overflow-wrap: anywhere; }
+.pact-history-item p { margin: .35rem 0 0; }
+.pact-history-item { flex-wrap: wrap; }
+.pact-requirement-feedback { overflow-wrap: anywhere; color: var(--ifm-color-content-secondary); }
+
+/* PACT panel polish */
+.pact-requirement-history { padding: .85rem 1rem; }
+.pact-requirement-history > .pact-history-summary {
+  display: grid; grid-template-columns: .8rem minmax(0,1fr) auto;
+  align-items: center; gap: .4rem .8rem; list-style: none;
+  padding: .25rem 0; border-radius: 6px;
+}
+.pact-history-summary::-webkit-details-marker { display: none; }
+.pact-history-summary::marker { content: ''; }
+.pact-history-summary:hover { background: var(--ifm-color-emphasis-100); }
+.pact-history-summary:focus-visible { outline: 2px solid var(--ifm-color-primary); outline-offset: 4px; }
+.pact-history-chevron {
+  width: .55rem; height: .55rem; justify-self: center;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+.pact-requirement-history[open] > .pact-history-summary .pact-history-chevron { transform: rotate(45deg); }
+.pact-history-summary .pact-history-heading { min-width: 0; }
+.pact-history-summary .pact-history-heading strong { margin: 0; font-size: 1.05rem; }
+.pact-history-summary .pact-history-heading small { margin: .12rem 0 0; font-size: .84rem; }
+.pact-history-count { color: var(--ifm-color-content-secondary); font-size: .84rem; white-space: nowrap; }
+@media (max-width: 600px) {
+  .pact-requirement-history > .pact-history-summary { grid-template-columns: .8rem minmax(0,1fr); }
+  .pact-history-count { grid-column: 2; }
+}

@@ -4,6 +4,7 @@ import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import {districtName, districtNumber, DISTRICT_NAMES, NEIGHBORHOODS} from '../lib/pactDistricts';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import './MemberRosterDetails.css';
+import {DirectRequirementVerification} from './TrainingVerification';
 import {createPortal} from 'react-dom';
 import {
   collection,
@@ -417,9 +418,10 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
               <section className="pact-member-card pact-member-actions">
                 <h4>Member Actions</h4>
                 <div className="pact-member-action-row">
-                  {canEdit && <button type="button" className="button button--primary button--sm" disabled={saving} onClick={() => beginEdit(m)}>Edit member</button>}
+                  {canEdit && <button type="button" className="button button--primary button--sm" disabled={saving} onClick={() => beginEdit(m)}>Edit Member</button>}
                   {role === 'admin' && isCurrentMember(m) && <button type="button" disabled={saving} onClick={() => {setExpandedId(null);setEditingId(null);onEditLocation(m.id);}}>Edit Location on Map</button>}
-                  {canAward && text(m.callSign) && <button type="button" disabled={saving} onClick={() => importGuestAttendance(m)}>Import guest attendance</button>}
+                  {canAward && text(m.callSign) && <button type="button" disabled={saving} onClick={() => importGuestAttendance(m)}>Import Guest Attendance</button>}
+                  {canEdit && isCurrentMember(m) && <DirectRequirementVerification key={m.id} member={m} role={role} ownMemberId={ownMemberId}/>}
                 </div>
                 {!canAward && <p><small>Only administrators can change certification levels.</small></p>}
               </section>
