@@ -15,7 +15,7 @@ import {calculateNetProgress} from '../lib/netProgress';
 import {calculateParticipationProgress} from '../lib/participationProgress';
 
 const MANUAL_TYPES = new Set(['equipment', 'course', 'visit']);
-const ELIGIBLE_TYPES = MANUAL_TYPES;
+const isMemberSubmittable = item => item.id === '1.2' || MANUAL_TYPES.has(item.type);
 const REQUIREMENTS = LEVELS.flatMap(level =>
   level.items.map(item => ({...item, level: level.level, levelName: level.name}))
 );
@@ -123,11 +123,11 @@ export function TrainingProgress({memberId, currentLevel = 0}) {
     const awarded = group.level <= level;
     const isDone = item => awarded || (item.id === '1.1' && Boolean(memberId)) ||
       (item.type === 'prerequisite' && Number.isInteger(item.prerequisiteLevel) && item.prerequisiteLevel > 0 && level >= item.prerequisiteLevel) ||
-      (ELIGIBLE_TYPES.has(item.type) && verifiedIds.has(item.id)) ||
+      (isMemberSubmittable(item) && verifiedIds.has(item.id)) ||
       (netProgress[item.id] && netProgress[item.id].done >= netProgress[item.id].required) ||
       (participationProgress[item.id] && participationProgress[item.id].done >= participationProgress[item.id].required);
     const done = items.filter(isDone).length;
-    const pending = items.filter(item => !isDone(item) && ELIGIBLE_TYPES.has(item.type) && pendingIds.has(item.id)).length;
+    const pending = items.filter(item => !isDone(item) && isMemberSubmittable(item) && pendingIds.has(item.id)).length;
     const total = items.length;
     return {
       level: group.level,
@@ -247,7 +247,7 @@ export function TrainingVerification({memberId, currentLevel = 0}) {
     event.preventDefault();
     setNotice('');
     setError('');
-    const requirement = eligible.find(item => item.id === selectedId && MANUAL_TYPES.has(item.type));
+    const requirement = eligible.find(item => item.id === selectedId && isMemberSubmittable(item));
     const prior = newestByRequirement.get(selectedId);
     const user = auth?.currentUser;
     const now = new Date();
@@ -286,7 +286,7 @@ export function TrainingVerification({memberId, currentLevel = 0}) {
   return (
     <section className="pact-requirement-verification">
       <h2>My Requirement Requests</h2>
-      <p>All numbered requirements are listed. Equipment, courses, and EOC visits can be submitted here. Net check-ins are recorded by Net Control. Participation in events, meetings, and exercises is reported in My Participation Requests.</p>
+      <p>All numbered requirements are listed. Telegram group membership, equipment, courses, and EOC visits can be submitted here. Net check-ins are recorded by Net Control. Participation in events, meetings, and exercises is reported in My Participation Requests.</p>
       {error && <p role="alert" style={{color: 'var(--ifm-color-danger-dark)'}}>{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {eligible.length === 0 ? (
@@ -303,8 +303,8 @@ export function TrainingVerification({memberId, currentLevel = 0}) {
                   {eligible.filter(item => item.level === group.level).map(item => {
                     const claim = newestByRequirement.get(item.id);
                     return (
-                      <option key={item.id} value={item.id} disabled={!MANUAL_TYPES.has(item.type) || claim?.status === 'pending' || claim?.status === 'verified'}>
-                        {item.id} — {item.title}{item.optional ? ' (optional)' : ''}{!MANUAL_TYPES.has(item.type) ? ` — ${requirementAction(item)}` : ''}{claim ? ` — ${LABELS[claim.status] || claim.status}` : ''}
+                      <option key={item.id} value={item.id} disabled={!isMemberSubmittable(item) || claim?.status === 'pending' || claim?.status === 'verified'}>
+                        {item.id} — {item.title}{item.optional ? ' (optional)' : ''}{!isMemberSubmittable(item) ? ` — ${requirementAction(item)}` : ''}{claim ? ` — ${LABELS[claim.status] || claim.status}` : ''}
                       </option>
                     );
                   })}
