@@ -43,6 +43,7 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
   role = 'member',
   onEditLocation = () => {},
   mapContent = null,
+  administrationContent = null,
 }) {
   const canEdit = role === 'admin' || role === 'leader';
   const canAward = role === 'admin';
@@ -494,6 +495,7 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
       ].filter(group=>group.rows.length).map(group=>renderGroup(group))}
 
 
+      {administrationContent}
       {!loading && !error && <TeamCapabilities members={members} state={capabilities}/>}
       {canEdit && selectedMember && renderMemberDetails(selectedMember)}
     </section>

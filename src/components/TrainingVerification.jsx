@@ -227,7 +227,7 @@ export function RequirementRequestHistory({claims, ready, error}) {
   );
 }
 
-export function TrainingReview({role = 'leader'}) {
+export function TrainingReview({role = 'leader', onPendingCount}) {
   const [claims, setClaims] = useState([]);
   const [memberProfiles, setMemberProfiles] = useState({});
   const [memberLookupError, setMemberLookupError] = useState('');
@@ -238,11 +238,13 @@ export function TrainingReview({role = 'leader'}) {
 
   useEffect(() => {
     if (!db) return;
+    onPendingCount?.(null);
     const q = query(collection(db, 'trainingClaims'), where('status', '==', 'pending'));
     return onSnapshot(q, snapshot => {
       setClaims(snapshot.docs.map(item => ({id: item.id, ...item.data()})));
-    }, e => setError(e.message || 'Could not load training review queue.'));
-  }, []);
+      onPendingCount?.(snapshot.size);
+    }, e => {onPendingCount?.('error'); setError(e.message || 'Could not load training review queue.');});
+  }, [onPendingCount]);
 
   // Leadership can read the roster; use it to display names and call signs
   // instead of relying on PACT IDs in the verification queue.

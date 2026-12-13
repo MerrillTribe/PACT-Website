@@ -107,10 +107,7 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
   const hasPin = id => Number.isFinite(locations[id]?.lat) && Number.isFinite(locations[id]?.lng);
   const savedAddress = id => locations[id]?.address?.trim() || contacts[id]?.address?.trim() || '';
   const savedCity = id => locations[id]?.city?.trim() || contacts[id]?.city?.trim() || '';
-  const mappedCount = sortedIds.filter(hasPin).length;
   const pendingIds = sortedIds.filter(id => !hasPin(id));
-  const awaitingPins = pendingIds.filter(id => savedAddress(id)).length;
-  const noAddress = pendingIds.length - awaitingPins;
   const visible = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return Object.entries(locations).filter(([id, loc]) => {
@@ -194,19 +191,8 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
     <section aria-label="Leadership-only membership location map" style={{marginBottom: '2rem'}}>
       <h2>Membership Map</h2>
       
-      <div role="status" style={{padding: '0.8rem 1rem', border: '1px solid var(--ifm-color-emphasis-300)', borderRadius: 8, marginBottom: 12}}>
-        {!dataReady ? <strong>{Object.values(readErrors).some(Boolean) ? 'Location statistics unavailable' : 'Loading membership locations…'}</strong> : <>
-          <strong>{sortedIds.length} members · {mappedCount} mapped · {awaitingPins} awaiting pin placement · {noAddress} without a saved address</strong>
-        </>}
-      </div>
+      {!dataReady && !Object.values(readErrors).some(Boolean) && <p role="status">Loading membership locations…</p>}
       {Object.entries(readErrors).filter(([,value]) => value).map(([key,value]) => <p key={key} role="alert" style={{color:'var(--ifm-color-danger)'}}>{value}</p>)}
-      {dataReady && pendingIds.length > 0 && <details style={{marginBottom:12, border:'1px solid var(--ifm-color-emphasis-300)',borderRadius:8,padding:'0.75rem'}}>
-        <summary style={{cursor:'pointer',fontWeight:600}}>Members needing location confirmation ({pendingIds.length})</summary>
-        {pendingIds.map(id => <div key={id} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,padding:'0.6rem 0',borderBottom:'1px solid var(--ifm-color-emphasis-200)'}}>
-          <div><strong>{people[id]?.name || id}</strong> · {id}<div><small>{savedAddress(id) ? 'Address recorded — awaiting pin' : 'No address recorded'}</small></div></div>
-          {isAdmin && <button type="button" disabled={saving} className="button button--secondary button--sm" onClick={() => {onSelectedChange(id);setEditing(true);}}>Set Location</button>}
-        </div>)}
-      </details>}
       {error && <p role="alert" style={{color: 'var(--ifm-color-danger)'}}>{error}</p>}
       {message && <p role="status">{message}</p>}
       <div style={{display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12}}>
@@ -258,6 +244,19 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
         </div>
       )}
       </div>
+
+      {/* PACT location confirmation below map */}
+      <style>{`.pact-location-confirmation > summary::-webkit-details-marker { display: none; } .pact-location-confirmation[open] > summary .pact-location-confirmation-chevron { transform: rotate(90deg); }`}</style>
+      {dataReady && pendingIds.length > 0 && <details className="pact-location-confirmation" style={{marginTop:12,marginBottom:12, border:'1px solid var(--ifm-color-emphasis-300)',borderRadius:8,padding:'0.75rem'}}>
+        <summary style={{cursor:'pointer',fontWeight:600,listStyle:'none',display:'flex',alignItems:'center',gap:10}}>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="pact-location-confirmation-chevron"><path d="m9 18 6-6-6-6" /></svg>
+          Members needing location confirmation ({pendingIds.length})
+        </summary>
+        {pendingIds.map(id => <div key={id} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,padding:'0.6rem 0',borderBottom:'1px solid var(--ifm-color-emphasis-200)'}}>
+          <div><strong>{people[id]?.name || id}</strong> · {id}<div><small>{savedAddress(id) ? 'Address recorded — awaiting pin' : 'No address recorded'}</small></div></div>
+          {isAdmin && <button type="button" disabled={saving} className="button button--secondary button--sm" onClick={() => {onSelectedChange(id);setEditing(true);}}>Set Location</button>}
+        </div>)}
+      </details>}
 
 </section>
   );

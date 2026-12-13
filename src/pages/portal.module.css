@@ -284,3 +284,78 @@
 @media (prefers-reduced-motion: reduce) {
   .welcomeTrack span, .welcomeReveal { animation: none; }
 }
+
+/* PACT unified portal navigation v1 */
+.dashboardWrap {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.dashboardWrap > section { width: 100%; min-width: 0; box-sizing: border-box; }
+.dashboardTitle {
+  color: var(--pact-doc-title, var(--ifm-heading-color));
+  font-family: var(--ifm-font-family-base);
+  font-size: clamp(2.1rem, 3vw, 2.7rem);
+  font-weight: 700;
+  letter-spacing: -.025em;
+  line-height: 1.2;
+  margin-bottom: 1.45rem;
+}
+.dashboardTitle::after {
+  content: '';
+  display: block;
+  width: 48px;
+  height: 3px;
+  background: var(--pact-doc-accent, #a32c37);
+  border-radius: 2px;
+  margin-top: 1rem;
+}
+.portalHeader { display: flex; flex-direction: column; align-items: stretch; gap: 1rem; }
+.headerIdentity { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-width: 0; }
+.headerIdentity > div { min-width: 0; overflow-wrap: anywhere; }
+.headerIdentity > button { flex-shrink: 0; }
+.portalHeader .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  margin: 0;
+  padding-top: .9rem;
+  border-top: 1px solid #ffffff30;
+}
+.portalHeader .tabs button {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: .8rem 1.4rem;
+  border: 1px solid #ffffff50;
+  border-radius: 7px;
+  background: #ffffff0d;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.portalHeader .tabs button:hover { background: #ffffff22; }
+.portalHeader .tabs button[aria-current="page"] { background: #fff; color: #152d46; border-color: #fff; font-weight: 700; }
+.portalHeader .tabs button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.portalHeader .tabs button > :global(.pact-tab-pending),
+.portalHeader .tabs button > :global(.pact-tab-update) {
+  position: absolute;
+  top: .22rem;
+  right: .25rem;
+  margin: 0;
+}
+.portalHeader .tabs button > :global(.pact-tab-pending),
+.portalHeader .tabs button > :global(.pact-tab-update) { font-size: .7rem; height: 1.1rem; min-width: 1.1rem; padding: 0 .22rem; }
+@media (max-width: 600px) {
+  .portalHeader { padding: 1rem; }
+  .portalHeader .tabs button { flex: 1 1 calc(50% - .55rem); padding: .8rem 1.5rem; }
+}
+
+/* PACT portal identity typography */
+.portalHeader .headerIdentity > div > strong {
+  font-size: 1.3rem;
+  line-height: 1.25;
+  font-weight: 700;
+}

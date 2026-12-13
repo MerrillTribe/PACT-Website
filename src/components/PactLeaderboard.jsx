@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
-import {collection,doc,getDocsFromServer,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
+import {collection,doc,getDocsFromServer,runTransaction,serverTimestamp} from 'firebase/firestore';
+import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import {db} from '../lib/pactFirebase';
 import MyAchievements, {earnedAchievements} from './MyAchievements';
 import {categories,calculateLeaderboard} from './leaderboardMath.mjs';

@@ -8,7 +8,7 @@ const normalize = value => String(value ?? '').trim();
 
 // Leadership can review account claims. Only a trusted server-side process
 // may write accountLinks: no client-side 'Approve' database operation here.
-export default function AccountApprovals({role}) {
+export default function AccountApprovals({role, onPendingCount}) {
   const [claims, setClaims] = useState([]);
   const [members, setMembers] = useState([]);
   const [error, setError] = useState('');
@@ -17,6 +17,7 @@ export default function AccountApprovals({role}) {
 
   useEffect(() => {
     if (!['admin', 'leader'].includes(role)) return;
+    onPendingCount?.(null);
     let pendingClaims = false;
     let pendingMembers = false;
     const finish = () => setLoading(!(pendingClaims && pendingMembers));
@@ -24,10 +25,11 @@ export default function AccountApprovals({role}) {
       query(collection(db, 'accountClaims'), where('status', '==', 'pending')),
       snap => {
         setClaims(snap.docs.map(d => ({uid: d.id, ...d.data()})));
+        onPendingCount?.(snap.size);
         pendingClaims = true;
         finish();
       },
-      err => {setError(`Claim queue: ${err.message}`); setLoading(false);}
+      err => {onPendingCount?.("error"); setError(`Claim queue: ${err.message}`); setLoading(false);}
     );
     const stopMembers = onSnapshot(
       collection(db, 'members'),
@@ -39,7 +41,7 @@ export default function AccountApprovals({role}) {
       err => {setError(`Member roster: ${err.message}`); setLoading(false);}
     );
     return () => {stopClaims(); stopMembers();};
-  }, [role]);
+  }, [role, onPendingCount]);
 
   const sortedMembers = useMemo(() => members.filter(canAccessPortal).sort((a, b) =>
     normalize(a.name || `${a.firstName} ${a.lastName}`).localeCompare(
@@ -77,7 +79,7 @@ export default function AccountApprovals({role}) {
               <strong>Email:</strong> {normalize(claim.email)}
               {' · '}<strong>Call sign:</strong> {requestedCall || 'Not provided'}
             </p>
-            <p style={{overflowWrap: 'anywhere'}}><strong>Firebase UID:</strong> <code>{claim.uid}</code></p>
+            {role === 'admin' && <p style={{overflowWrap: 'anywhere'}}><strong>Firebase UID:</strong> <code>{claim.uid}</code></p>}
             {suggestions.length > 0 && <p><strong>Possible matches:</strong> {suggestions.map(m => `${m.id} (${normalize(m.name)})`).join(', ')}</p>}
             <label style={{display: 'block', maxWidth: 550}}>
               Select existing PACT member (manual verification required)

@@ -39,7 +39,10 @@ import MemberRoster from '../components/MemberRoster';
 import PactLeaderboard, {LeaderboardPublisher} from '../components/PactLeaderboard';
 import MembershipMap from '../components/MembershipMap';
 import AccountApprovals from '../components/AccountApprovals';
+import {LeadershipTabBadge, TrainingTabBadge, AchievementsTabBadge, AttendanceTabBadge, ReadinessTabBadge} from '../components/PortalTabNotifications';
 import {RequirementRequestHistory, TrainingReview, TrainingProgress, InlineRequirementRequest, isMemberSubmittable} from '../components/TrainingVerification';
+// PACT attendance workspace v1
+import '../components/AttendanceWorkspace.css';
 import NetAttendanceManager from '../components/NetAttendanceManager';
 import GroupAttendanceManager from '../components/GroupAttendanceManager';
 import {calculateNetProgress} from '../lib/netProgress';
@@ -641,9 +644,10 @@ export default function Portal() {
 
   return (
     <Layout title="Member Portal">
-      <main className={`${styles.wrap} ${welcomeFinishedUid === user.uid ? styles.welcomeReveal : ''}`}>
+      <main className={`${styles.wrap} ${styles.dashboardWrap} ${welcomeFinishedUid === user.uid ? styles.welcomeReveal : ''}`}>
 
-        <header className={styles.header}>
+        <header className={`${styles.header} ${styles.portalHeader}`}>
+          <div className={styles.headerIdentity}>
           <div>
             <strong>
               PACT Member Portal
@@ -662,6 +666,76 @@ export default function Portal() {
           >
             Sign Out
           </button>
+          </div>
+          {memberId && profileAuthorized && member && canAccessPortal(member) && (
+            <>
+            {/* PORTAL NAVIGATION */}
+
+            <nav
+              className={styles.tabs}
+              aria-label="Portal Navigation"
+            >
+              <button
+                aria-current={
+                  tab === 'training'
+                    ? 'page'
+                    : undefined
+                }
+                onClick={() =>
+                  setTab('training')
+                }
+              >
+                Training
+                <TrainingTabBadge key={`training-${user.uid}-${memberId}`} uid={user.uid} memberId={memberId} active={tab === 'training'}/>
+              </button>
+              <button aria-current={tab === 'leaderboard' ? 'page' : undefined}
+                onClick={() => setTab('leaderboard')}>
+                Achievements
+                <AchievementsTabBadge key={`achievements-${user.uid}-${memberId}`} uid={user.uid} memberId={memberId} level={member?.certificationLevel} active={tab === 'leaderboard'}/>
+              </button>
+              <button aria-current={tab === 'readiness' ? 'page' : undefined} onClick={() => setTab('readiness')}>
+                Readiness
+                <ReadinessTabBadge key={`readiness-${user.uid}-${memberId}`} memberId={memberId}/>
+              </button>
+
+              {['admin', 'leader'].includes(role) && (
+                <button
+                  aria-current={
+                    tab === 'leadership'
+                      ? 'page'
+                      : undefined
+                  }
+                  onClick={() =>
+                    setTab('leadership')
+                  }
+                >
+                  Leadership
+                  <LeadershipTabBadge key={`${user.uid}-${role}`} />
+                </button>
+              )}
+
+              {[
+                'admin',
+                'leader',
+                'netControl',
+              ].includes(role) && (
+                <button
+                  aria-current={
+                    tab === 'net'
+                      ? 'page'
+                      : undefined
+                  }
+                  onClick={() =>
+                    setTab('net')
+                  }
+                >
+                  Attendance
+                  <AttendanceTabBadge key={`nets-${user.uid}-${role}`}/>
+                </button>
+              )}
+            </nav>
+            </>
+          )}
         </header>
 
         {/* FIREBASE ERROR DIAGNOSTICS */}
@@ -709,64 +783,7 @@ export default function Portal() {
         ) : (
           <>
             {membershipStatus(member)==='leave' && <p className={styles.notice}>Membership on leave — excluded from current membership statistics and rankings.</p>}
-            {/* PORTAL NAVIGATION */}
 
-            <nav
-              className={styles.tabs}
-              aria-label="Portal Navigation"
-            >
-              <button
-                aria-current={
-                  tab === 'training'
-                    ? 'page'
-                    : undefined
-                }
-                onClick={() =>
-                  setTab('training')
-                }
-              >
-                My Training
-              </button>
-              <button aria-current={tab === 'leaderboard' ? 'page' : undefined}
-                onClick={() => setTab('leaderboard')}>
-                Achievements
-              </button>
-              <button aria-current={tab === 'readiness' ? 'page' : undefined} onClick={() => setTab('readiness')}>Readiness</button>
-
-              {['admin', 'leader'].includes(role) && (
-                <button
-                  aria-current={
-                    tab === 'leadership'
-                      ? 'page'
-                      : undefined
-                  }
-                  onClick={() =>
-                    setTab('leadership')
-                  }
-                >
-                  Leadership
-                </button>
-              )}
-
-              {[
-                'admin',
-                'leader',
-                'netControl',
-              ].includes(role) && (
-                <button
-                  aria-current={
-                    tab === 'net'
-                      ? 'page'
-                      : undefined
-                  }
-                  onClick={() =>
-                    setTab('net')
-                  }
-                >
-                  Attendance
-                </button>
-              )}
-            </nav>
 
             {/* TRAINING DASHBOARD */}
 
@@ -778,11 +795,14 @@ export default function Portal() {
               />
             )}
 
-            {tab === 'leaderboard' && <PactLeaderboard memberId={memberId} callSign={member?.callSign} />}
+            {tab === 'leaderboard' && (<>
+              <h1 className={styles.dashboardTitle}>Achievements Dashboard</h1>
+              <PactLeaderboard memberId={memberId} callSign={member?.callSign} />
+            </>)}
 
             {tab === 'readiness' && (
               <>
-                <h1>Readiness</h1>
+                <h1 className={styles.dashboardTitle}>Readiness Dashboard</h1>
                 <PersonalReadiness key={memberId} memberId={memberId} member={member} />
                 <MemberCapabilities key={'capabilities-'+memberId} memberId={memberId} />
               </>
@@ -1048,7 +1068,7 @@ function Training({member, memberId}) {
 
   return (
     <section>
-      <h1>My Training</h1>
+      <h1 className={styles.dashboardTitle}>Training Dashboard</h1>
 
       <p>Review certification requirements, monitor your progress, and submit completed activities for verification.</p>
       <TrainingProgress memberId={memberId} currentLevel={currentLevel} />
@@ -1056,13 +1076,18 @@ function Training({member, memberId}) {
       {claimsError && <p role="alert">Participation records: {claimsError}</p>}
       {requirementError && <p role="alert">Requirement requests: {requirementError}</p>}
       <h2>Certification Requirements</h2>
-      <p>Use Request Verification next to a completed eligible requirement to submit it for leadership review.</p>
       <div className="pact-training-grid">
         {LEVELS.map(group => {
           const awarded = group.level <= currentLevel;
           const upcoming = group.level === nextLevel;
           return (
-            <details key={group.level} open={undefined} className={`${styles.panel} pact-training-level`}>
+            <div key={group.level} className={`pact-cert-step pact-cert-step--${awarded ? 'awarded' : upcoming ? 'next' : 'future'}`}>
+              <span className="pact-cert-step-rail" aria-hidden="true">
+                <span className="pact-cert-step-marker">
+                  {upcoming ? <span className="pact-cert-step-dot"/> : group.level}
+                </span>
+              </span>
+              <details className={`${styles.panel} pact-training-level`}>
               <summary className="pact-training-summary pact-cert-summary">
                 <span className="pact-cert-chevron" aria-hidden="true"/>
                 <span className="pact-cert-heading">
@@ -1070,7 +1095,7 @@ function Training({member, memberId}) {
                   <small>{group.items.filter(item => !item.optional).length} required items</small>
                 </span>
                 <span className={`pact-cert-status pact-cert-status--${awarded ? 'awarded' : upcoming ? 'next' : 'future'}`}>
-                  {awarded ? '✓ Certification awarded' : upcoming ? 'Next certification' : 'Future certification'}
+                  {awarded ? '✓ Certification awarded' : upcoming ? 'In progress' : 'Future certification'}
                 </span>
               </summary>
               <div className="pact-training-details">
@@ -1155,13 +1180,25 @@ function Training({member, memberId}) {
                 })}
               </div>
             </details>
+            </div>
           );
         })}
       </div>
       <div className="pact-training-requests-grid pact-training-requests-stacked">
-        <div className="pact-training-request-column">
-          <Participation memberId={memberId} user={auth?.currentUser} claims={claims} claimsReady={claimsReady} inline />
-        </div>
+        {/* PACT training default panels */}
+        <details className="pact-training-request-column pact-requirement-history">
+          <summary className="pact-training-summary pact-history-summary">
+            <span className="pact-history-chevron" aria-hidden="true" />
+            <span className="pact-history-heading">
+              <strong>My Participation Requests</strong>
+              <small>Submit attendance for events, Interface Meetings, and exercises</small>
+            </span>
+            {claimsReady && <span className="pact-history-count">{claims.filter(claim => claim.status === 'pending').length} pending</span>}
+          </summary>
+          <div className="pact-training-details">
+            <Participation memberId={memberId} user={auth?.currentUser} claims={claims} claimsReady={claimsReady} inline />
+          </div>
+        </details>
         <RequirementRequestHistory claims={requirementClaims} ready={requirementReady} error={requirementError} />
       </div>
       
@@ -1335,11 +1372,7 @@ function Participation({
     <section
       className={inline ? 'pact-activity-panel' : ''}
     >
-      <h2>
-        {inline
-          ? 'My Participation Requests'
-          : 'Record Participation'}
-      </h2>
+      {!inline && <h2>Record Participation</h2>}
 
       <p>
         Record PACT events, interface meetings, and
@@ -1532,7 +1565,45 @@ function Participation({
  // LEADERSHIP DASHBOARD
  // ======================================================
 
+// Keep review tools mounted in closed native dialogs so counts remain live.
+function PendingReviewPanel({id, title, active, onClose, children}) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (active && !d.open) {
+      d.showModal();
+      d.querySelector('.pact-review-modal-close')?.focus();
+    } else if (!active && d.open) {
+      d.close();
+    }
+  }, [active]);
+  return (
+    <dialog id={id} ref={dialog} className="pact-review-modal" aria-label={title}
+      onCancel={event => {event.preventDefault(); onClose();}}
+      onClick={event => {if (event.target === event.currentTarget) {
+        const rect = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
+      }}}>
+      <div className="pact-review-modal-header">
+        <button type="button" className="button button--secondary button--sm pact-review-modal-close" onClick={onClose}>Close</button>
+      </div>
+      <div className="pact-review-modal-content">{children}</div>
+    </dialog>
+  );
+}
+
 function Leadership({notify, role, ownMemberId}) {
+  const [reviewTarget, setReviewTarget] = useState(null);
+  const reviewTrigger = useRef(null);
+  function closeReview() {
+    setReviewTarget(null);
+    requestAnimationFrame(() => reviewTrigger.current?.focus());
+  }
+  const canReviewRequests = ['admin', 'leader'].includes(role);
+  useEffect(() => {setReviewTarget(null);}, [role]);
+  const [accountPending, setAccountPending] = useState(null);
+  const [trainingPending, setTrainingPending] = useState(null);
   const [approvals, setApprovals] = useState([]);
   const [approvalsReady, setApprovalsReady] = useState(false);
   const [approvalsError, setApprovalsError] = useState('');
@@ -1584,40 +1655,48 @@ function Leadership({notify, role, ownMemberId}) {
 
   return (
     <section>
-      <h1>
+      <h1 className={styles.dashboardTitle}>
         Leadership Dashboard
       </h1>
 
 
-      {/* Leadership-only membership map */}
-<MemberRoster newMemberFormTarget={newMemberFormTarget} ownMemberId={ownMemberId}
-  role={role}
-  onEditLocation={openLocationEditor}
-  mapContent={
-    <div
-      id="pact-membership-map"
-      style={{margin: '1.5rem 0'}}
-    >
-      <MembershipMap
-        role={role}
-        selectedMemberId={locationMemberId}
-        onSelectedChange={setLocationMemberId}
-      />
-    </div>
-  }
-/>
+      {canReviewRequests && (
+        <section id="pact-pending-actions" className={`${styles.panel} pact-pending-actions`} aria-labelledby="pact-pending-actions-title">
+          <h2 id="pact-pending-actions-title">Pending Actions</h2>
+          <div className="pact-pending-actions-grid">
+            {[
+              {label: 'Account Claim Requests', count: accountPending, target: 'pact-account-queue'},
+              {label: 'Training Verifications', count: trainingPending, target: 'pact-training-queue'},
+              {label: 'Attendance Requests', count: approvalsError ? 'error' : approvalsReady ? approvals.length : null, target: 'pact-attendance-queue'},
+            ].map(({label, count, target}) => (
+              <button type="button" key={target} className={`pact-pending-action${typeof count === 'number' && count > 0 ? ' pact-pending-action--attention' : ''}`}
+                aria-haspopup="dialog" onClick={event => {
+                  reviewTrigger.current = event.currentTarget;
+                  setReviewTarget(target);
+                }}>
+                <span className="pact-pending-action-label">{label}</span>
+                <strong className="pact-pending-action-count" aria-live="polite">{typeof count === 'number' ? count : '—'}</strong>
+                <span className="pact-pending-action-description">{count === 'error' ? 'Unable to load • Review requests' : count === null ? 'Loading requests…' : count === 0 ? 'No pending requests' : 'Review requests'} <svg className="pact-pending-action-open-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <LeaderboardPublisher role={role} />
+
       {/* Account claim requests */}
-      <div className={styles.panel}>
-      <AccountApprovals role={role} />
-      </div>
+      <PendingReviewPanel id="pact-account-queue" title="Account Claim Requests" active={canReviewRequests && reviewTarget === 'pact-account-queue'} onClose={closeReview}>
+      <AccountApprovals role={role} onPendingCount={canReviewRequests ? setAccountPending : undefined} />
+      </PendingReviewPanel>
 
       {/* Equipment and course verification queue */}
-      <div className={styles.panel}>
-        <TrainingReview role={role} />
-      </div>
+      <PendingReviewPanel id="pact-training-queue" title="Training Verifications" active={canReviewRequests && reviewTarget === 'pact-training-queue'} onClose={closeReview}>
+        <TrainingReview role={role} onPendingCount={canReviewRequests ? setTrainingPending : undefined} />
+      </PendingReviewPanel>
 
       {/* Attendance verification */}
-      <div className={styles.panel}>
+      <PendingReviewPanel id="pact-attendance-queue" title="Attendance Requests" active={canReviewRequests && reviewTarget === 'pact-attendance-queue'} onClose={closeReview}>
         <div className="pact-approval-heading">
   <h2>Pending Attendance Requests</h2>
   <span className="pact-approval-count" aria-label={approvalsReady ? `${approvals.length} pending requests` : "Pending requests unavailable"}>{approvalsReady ? approvals.length : "—"}</span>
@@ -1675,11 +1754,32 @@ function Leadership({notify, role, ownMemberId}) {
             ))}
           </ul>
         )}
-      </div>
+      </PendingReviewPanel>
 
-      <LeaderboardPublisher role={role} />
+      {/* Leadership-only membership map */}
+<MemberRoster newMemberFormTarget={newMemberFormTarget} ownMemberId={ownMemberId}
+  administrationContent={
+    <>
+      {role === "admin" && <div ref={setNewMemberFormTarget}/>}
       <PermissionsAdministration role={role}/>
-    {role === "admin" && <div ref={setNewMemberFormTarget}/> }
+    </>
+  }
+  role={role}
+  onEditLocation={openLocationEditor}
+  mapContent={
+    <div
+      id="pact-membership-map"
+      style={{margin: '1.5rem 0'}}
+    >
+      <MembershipMap
+        role={role}
+        selectedMemberId={locationMemberId}
+        onSelectedChange={setLocationMemberId}
+      />
+    </div>
+  }
+/>
+
     </section>
   );
 }
@@ -1692,10 +1792,11 @@ function NetControl({notify}) {
   const [mode, setMode] = useState('net');
   return (
     <section>
-      <h1>Attendance</h1>
-      <div style={{display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem'}}>
-        <button type="button" className={`button button--${mode === 'net' ? 'primary' : 'secondary'}`} onClick={() => setMode('net')}>Weekly Training Net</button>
-        <button type="button" className={`button button--${mode === 'group' ? 'primary' : 'secondary'}`} onClick={() => setMode('group')}>Events, Meetings, &amp; Exercises</button>
+      <h1 className={styles.dashboardTitle}>Attendance Dashboard</h1>
+      <p className="pact-attendance-help">Record and manage participation in PACT activities.</p>
+      <div className="pact-attendance-categories" role="group" aria-label="Attendance category">
+        <button type="button" aria-pressed={mode==='net'} className={`button button--${mode === 'net' ? 'primary' : 'secondary'}`} onClick={() => setMode('net')}>Weekly Training Nets</button>
+        <button type="button" aria-pressed={mode==='group'} className={`button button--${mode === 'group' ? 'primary' : 'secondary'}`} onClick={() => setMode('group')}>Events, Meetings, &amp; Exercises</button>
       </div>
       <div hidden={mode !== 'net'}><NetAttendanceManager notify={notify} active={mode === 'net'} /></div>
       <div hidden={mode !== 'group'}>{mode === 'group' && <GroupAttendanceManager notify={notify} />}</div>

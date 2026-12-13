@@ -307,3 +307,192 @@
   .pact-requirement-history > .pact-history-summary { grid-template-columns: .8rem minmax(0,1fr); }
   .pact-history-count { grid-column: 2; }
 }
+
+/* PACT admin pending actions */
+.pact-pending-actions h2 { font-size: 1.2rem; margin: 0 0 .8rem; }
+.pact-pending-actions-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; }
+.pact-pending-action { font: inherit; color: var(--ifm-font-color-base); text-align: left; background: var(--ifm-background-surface-color); border: 1px solid var(--ifm-color-emphasis-300); border-radius: 9px; padding: .8rem 1rem; display: flex; flex-direction: column; gap: .2rem; cursor: pointer; min-width: 0; }
+.pact-pending-action:hover { border-color: var(--ifm-color-primary); background: var(--ifm-color-emphasis-100); }
+.pact-pending-action:focus-visible { outline: 2px solid var(--ifm-color-primary); outline-offset: 3px; }
+.pact-pending-action-label { font-weight: 600; font-size: .92rem; }
+.pact-pending-action-count { font-size: 1.65rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.pact-pending-action--attention .pact-pending-action-count { color: var(--ifm-color-warning-darkest); }
+[data-theme='dark'] .pact-pending-action--attention .pact-pending-action-count { color: var(--ifm-color-warning-lightest); }
+.pact-pending-action-description { color: var(--ifm-color-emphasis-700); font-size: .8rem; }
+#pact-account-queue, #pact-training-queue, #pact-attendance-queue { scroll-margin-top: calc(var(--ifm-navbar-height) + 1rem); }
+@media (max-width: 650px) { .pact-pending-actions-grid { grid-template-columns: 1fr; } }
+
+/* PACT pending actions modal */
+.pact-review-modal { width: min(900px, calc(100% - 2rem)); max-height: 85vh; max-height: 85dvh; padding: 0; border: 1px solid var(--ifm-color-emphasis-300); border-radius: 12px; background: var(--ifm-background-surface-color); color: var(--ifm-font-color-base); box-shadow: 0 16px 60px #0004; overflow: auto; }
+.pact-review-modal::backdrop { background: rgba(0,0,0,.48); }
+.pact-review-modal-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; background: var(--ifm-background-surface-color); border-bottom: 1px solid var(--ifm-color-emphasis-300); }
+.pact-review-modal-header h2 { margin: 0; font-size: 1.2rem; }
+.pact-review-modal-content { padding: 1.25rem; overflow-wrap: anywhere; }
+body:has(.pact-review-modal[open]) { overflow: hidden; }
+@media (max-width: 650px) { .pact-review-modal-content { padding: .8rem; } .pact-review-modal-header { padding: .8rem; } }
+
+/* PACT modal-only leadership reviews */
+.pact-review-modal:not([open]) { display: none; }
+.pact-review-modal-header { justify-content: flex-end; padding: .55rem 1.25rem; border-bottom: 0; }
+.pact-review-modal-content { padding-top: .35rem; }
+.pact-pending-action-description { display: flex; align-items: center; justify-content: space-between; gap: .45rem; width: 100%; }
+.pact-pending-action-open-icon { flex: 0 0 auto; }
+@media (max-width: 650px) { .pact-review-modal-header { padding: .5rem .8rem; } }
+
+/* PACT leadership administration layout */
+/* Match the portal's other section headings and enlarge the action tiles. */
+.pact-pending-actions h2 { font-size: var(--ifm-h2-font-size, 2rem); }
+.pact-pending-action-label { font-size: 1.1rem; }
+.pact-pending-action-count { font-size: 2rem; }
+.pact-pending-action-description { font-size: .95rem; }
+
+/* PACT tab notifications v1 */
+.pact-tab-pending { display:inline-flex; align-items:center; justify-content:center; vertical-align:middle; margin-inline-start:.45rem; min-width:1.35rem; height:1.35rem; padding:0 .35rem; border-radius:999px; background:#ffedbd; color:#704800; font-size:.8rem; font-weight:700; line-height:1; }
+/* PACT notification severity v2 */
+.pact-tab-update { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; vertical-align:middle; margin-inline-start:.45rem; min-width:1.35rem; height:1.35rem; padding:0 .35rem; border-radius:999px; background:#dbeafe; color:#1d4e9e; font-size:.8rem; font-weight:700; line-height:1; }
+.pact-tab-update--warning { background:#ffedbd; color:#704800; }
+.pact-tab-update--critical { background:#fbd5d8; color:#a51d2d; }
+
+/* PACT side-by-side training request panels */
+.pact-training-requests-grid.pact-training-requests-stacked {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+.pact-training-requests-stacked > .pact-requirement-history {
+  margin: 0;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.pact-training-requests-stacked > .pact-requirement-history > .pact-history-summary {
+  grid-template-columns: .8rem minmax(0, 1fr) auto;
+}
+.pact-training-requests-stacked > .pact-requirement-history:not([open]) > .pact-history-summary {
+  grid-template-columns: .8rem minmax(0, 1fr);
+  height: 100%;
+  box-sizing: border-box;
+  align-content: center;
+}
+.pact-training-requests-stacked > .pact-requirement-history:not([open]) > .pact-history-summary .pact-history-count {
+  grid-column: 2;
+  justify-self: start;
+}
+/* Expanded forms and history always have the full available width. */
+.pact-training-requests-stacked > .pact-requirement-history[open] {
+  grid-column: 1 / -1;
+}
+.pact-training-requests-stacked:has(> .pact-requirement-history[open]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 850px) {
+  .pact-training-requests-grid.pact-training-requests-stacked {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .pact-training-requests-stacked > .pact-requirement-history > .pact-history-summary {
+    grid-template-columns: .8rem minmax(0, 1fr);
+  }
+  .pact-training-requests-stacked > .pact-requirement-history > .pact-history-summary .pact-history-count {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* PACT certification progress rail */
+.pact-training-grid {
+  --pact-cert-rail-gap: 1rem;
+  gap: var(--pact-cert-rail-gap);
+}
+.pact-cert-step {
+  display: grid;
+  grid-template-columns: 1.65rem minmax(0, 1fr);
+  column-gap: .75rem;
+  align-items: stretch;
+  min-width: 0;
+  --pact-cert-marker-top: 1.65rem;
+  --pact-cert-marker-size: 1.55rem;
+  --pact-cert-rail-color: var(--ifm-color-emphasis-300);
+}
+.pact-cert-step--awarded { --pact-cert-rail-color: #279358; }
+.pact-cert-step-rail { position: relative; min-width: 0; }
+.pact-cert-step:not(:last-child) > .pact-cert-step-rail::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--pact-cert-marker-top) + var(--pact-cert-marker-size) / 2);
+  left: 50%;
+  width: 2px;
+  height: calc(100% + var(--pact-cert-rail-gap));
+  transform: translateX(-50%);
+  background: var(--pact-cert-rail-color);
+}
+.pact-cert-step-marker {
+  position: absolute;
+  z-index: 1;
+  top: var(--pact-cert-marker-top);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--pact-cert-marker-size);
+  height: var(--pact-cert-marker-size);
+  border: 2px solid var(--ifm-color-emphasis-500);
+  border-radius: 50%;
+  background: var(--ifm-background-color);
+  color: var(--ifm-color-content-secondary);
+  font-size: .75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.pact-cert-step--awarded .pact-cert-step-marker {
+  background: #279358; border-color: #279358; color: #fff;
+  font-size: .95rem;
+}
+.pact-cert-step--next .pact-cert-step-marker {
+  background: #fff0c2; border-color: #d2a348; color: #744b00;
+}
+.pact-cert-step-dot {
+  width: .48rem; height: .48rem; border-radius: 50%; background: currentColor;
+}
+.pact-cert-step > .pact-training-level { min-width: 0; }
+@media (max-width: 600px) {
+  .pact-cert-step { grid-template-columns: 1.3rem minmax(0,1fr); column-gap: .4rem; --pact-cert-marker-size: 1.25rem; }
+}
+
+/* PACT certification rail color alignment */
+.pact-cert-step {
+  --pact-cert-rail-color: var(--ifm-color-emphasis-200);
+}
+.pact-cert-step--awarded {
+  --pact-cert-rail-color: #d5f4dd;
+}
+.pact-cert-step .pact-cert-step-marker {
+  background: var(--ifm-color-emphasis-200);
+  border-color: var(--ifm-color-emphasis-200);
+  color: var(--ifm-font-color-base);
+  font-size: .75rem;
+}
+.pact-cert-step--awarded .pact-cert-step-marker {
+  background: #d5f4dd;
+  border-color: #d5f4dd;
+  color: #155f32;
+}
+.pact-cert-step--next .pact-cert-step-marker {
+  background: #fff0c2;
+  border-color: #fff0c2;
+  color: #744b00;
+}
+
+/* PACT active certification step */
+/* Each connector takes the color of the next certification state. */
+.pact-cert-step--awarded:has(+ .pact-cert-step--next) {
+  --pact-cert-rail-color: #fff0c2;
+}
+.pact-cert-step--next .pact-cert-step-dot {
+  width: 40%;
+  height: 40%;
+  border-radius: 50%;
+  background: currentColor;
+}

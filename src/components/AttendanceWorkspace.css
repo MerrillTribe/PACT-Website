@@ -1,0 +1,28 @@
+/* PACT attendance workspace v1 */
+.pact-attendance-categories {display:flex; flex-wrap:wrap; gap:.65rem; margin:0 0 1rem;}
+.pact-attendance-categories > button {flex:1 1 220px; white-space:normal;}
+.pact-attendance-views {display:flex; gap:.5rem; margin-bottom:1rem; border-bottom:1px solid var(--ifm-color-emphasis-300);}
+.pact-attendance-views > button {flex:1; padding:.75rem .4rem; background:transparent; border:0; border-bottom:3px solid transparent; color:var(--ifm-color-content-secondary); font:inherit; cursor:pointer;}
+.pact-attendance-views > button[aria-pressed=true] {border-bottom-color:var(--ifm-color-primary); color:var(--ifm-color-content); font-weight:700;}
+.pact-attendance-views > button:disabled {cursor:not-allowed; opacity:.65;}
+.pact-attendance-workspace [hidden] {display:none!important;}
+.pact-attendance-help {color:var(--ifm-color-content-secondary); margin-bottom:1rem;}
+.pact-attendance-fields {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:.85rem; align-items:end;}
+.pact-attendance-workspace input:not([type=checkbox]), .pact-attendance-workspace select, .pact-attendance-workspace textarea {font:inherit; color:var(--ifm-color-content); background:var(--ifm-background-color); border:1px solid var(--ifm-color-emphasis-300); border-radius:6px; box-sizing:border-box; min-width:0;}
+.pact-attendance-workspace textarea {resize:vertical;}
+.pact-attendance-totals {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border:1px solid var(--ifm-color-emphasis-300); border-radius:8px; padding:.75rem 0;}
+.pact-attendance-totals > div {display:flex; flex-direction:column; align-items:center; text-align:center; padding:0 .25rem;}
+.pact-attendance-totals > div + div {border-left:1px solid var(--ifm-color-emphasis-300);}
+.pact-attendance-totals strong {font-size:1.5rem; line-height:1.2;}
+.pact-attendance-totals small {color:var(--ifm-color-content-secondary);}
+.pact-attendance-status {display:inline-block; font-size:.85rem; padding:.15rem .45rem; border-radius:5px; background:var(--ifm-color-emphasis-200);}
+.pact-attendance-status.is-ready {background:#d5f4dd;color:#155f32;}
+.pact-attendance-status.needs-review {background:#fff0c2;color:#744b00;}
+.pact-attendance-history-action {padding-bottom:.1rem;}
+.pact-attendance-upload small {display:block;color:var(--ifm-color-content-secondary);}
+.pact-attendance-workspace table {margin-bottom:.5rem;}
+
+/* PACT attendance accessibility v1 */
+/* PACT underline attendance navigation restored */
+.pact-attendance-views > button:focus-visible {outline:3px solid #559afa;outline-offset:3px;}
+

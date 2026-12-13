@@ -24,6 +24,10 @@ const tokensOf = value => value
   .filter(Boolean);
 
 export default function GroupAttendanceManager({notify = () => {}}) {
+  // PACT attendance workspace v1
+  // PACT attendance accessibility v1
+  // PACT activity attendance cleanup v1
+  const [view,setView]=useState('record');
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [kind, setKind] = useState('event');
@@ -56,13 +60,6 @@ export default function GroupAttendanceManager({notify = () => {}}) {
   },[raw,selected,index,members]);
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today() && !Number.isNaN(new Date(`${date}T12:00:00`).getTime());
   const ready = !loading && !busy && ACTIVITIES[kind]?.includes(eventName) && validDate && parsed.matches.length>0 && !parsed.unknown.length && !parsed.ambiguous.length;
-  async function upload(e) {
-    const file = e.target.files?.[0];
-    if(!file) return;
-    if(file.size>1000000){setError('Use a CSV or text file smaller than 1 MB.');e.target.value='';return;}
-    try {const value=await file.text();setRaw(value);setReport(null);setError('');} catch(err){setError('Unable to read file.');}
-    e.target.value='';
-  }
   async function save(e) {
     e.preventDefault(); if(!ready || !auth?.currentUser) return;
     const uid = auth.currentUser.uid;
@@ -85,10 +82,14 @@ export default function GroupAttendanceManager({notify = () => {}}) {
     setReport(result);setBusy(false);
     if(result.created || result.existing)setHistorySelection(JSON.stringify([date,kind,eventName]));
   }
-  return <>
-  <section style={panel}>
-    <h2>Events, Meetings, &amp; Exercises</h2>
-    <p>Record verified attendance for PACT events, meetings and exercises. Select members or import a list of amateur call signs or PACT IDs.</p>
+  return <div className="pact-attendance-workspace">
+  <div className="pact-attendance-views" role="group" aria-label="Attendance view">
+        <button type="button" aria-pressed={view==='record'} disabled={busy} onClick={()=>setView('record')}>Record Attendance</button>
+        <button type="button" aria-pressed={view==='history'} disabled={busy} onClick={()=>setView('history')}>Attendance History</button>
+      </div>
+  <section style={panel} hidden={view!=='record'}>
+    <h2>Record Activity Attendance</h2>
+    <p className="pact-attendance-help">Record confirmed attendance by entering call signs or selecting members from the roster.</p>
     {error && <p role="alert">{error}</p>}
     <form onSubmit={save} style={{display:'grid',gap:'0.85rem'}}>
       <fieldset disabled={busy || loading} style={{border:0,padding:0,margin:0,minWidth:0,display:'grid',gap:'0.85rem'}}>
@@ -98,18 +99,36 @@ export default function GroupAttendanceManager({notify = () => {}}) {
           <label>Date attended<input required type="date" max={today()} style={field} value={date} onChange={e=>{setDate(e.target.value);setReport(null);}}/></label>
           {kind==='exercise' && <label>Role for this group<select style={field} value={role} onChange={e=>setRole(e.target.value)}>{ROLES.map(r=><option key={r}>{r}</option>)}</select></label>}
         </div>
-        <label>Call signs or PACT IDs<textarea style={{...field, fontFamily: 'monospace'}} rows={7} value={raw} onChange={e=>{setRaw(e.target.value);setReport(null);}} placeholder={'One call sign or PACT ID per line, or separate with commas or spaces\nK7ABC\nKI7XYZ\nPACT-06'}/></label>
-        <label>Import single-column CSV or text file<input type="file" accept=".csv,.txt,text/csv,text/plain" onChange={upload} style={field}/></label>
+        <label>Call signs<textarea style={{...field, fontFamily: 'monospace'}} rows={7} value={raw} onChange={e=>{setRaw(e.target.value.toUpperCase());setReport(null);}} placeholder={'One call sign per line, or separate with commas or spaces\nK3BYU\nK7ABC\nKI7XYZ'}/></label>
         <details><summary>Choose current members from roster ({selected.filter(id=>members.some(m=>m.id===id&&isCurrentMember(m))).length} selected)</summary><div style={{maxHeight:270,overflowY:'auto',padding:'0.5rem'}}>{members.filter(isCurrentMember).map(m=><label key={m.id} style={{display:'block',padding:'0.25rem'}}><input type="checkbox" checked={selected.includes(m.id)} onChange={e=>{setSelected(prev=>e.target.checked?[...prev,m.id]:prev.filter(id=>id!==m.id));setReport(null);}}/> {nameOf(m)} · {m.callSign || m.id}</label>)}</div></details>
-        <div style={panel}><strong>{parsed.matches.length} matched participants</strong>{parsed.matches.length>0 && <div style={{maxHeight:160,overflowY:'auto'}}>{parsed.matches.map(m=><div key={m.id}>{nameOf(m)} · {m.callSign || m.id}</div>)}</div>}{parsed.unknown.length>0&&<p role="alert">Unmatched: {parsed.unknown.join(', ')}. Correct or remove these entries.</p>}{parsed.ambiguous.length>0&&<p role="alert">Ambiguous call signs: {parsed.ambiguous.join(', ')}. Use the PACT IDs instead.</p>}</div>
+        <div className="pact-attendance-totals" aria-live="polite">
+          {[[parsed.matches.length+parsed.unknown.length+parsed.ambiguous.length,'Entered'],[parsed.matches.length,'Members ready'],[parsed.unknown.length+parsed.ambiguous.length,'Needs review']].map(([count,label])=><div key={label}><strong>{count}</strong><small>{label}</small></div>)}
+        </div>
+        {(parsed.matches.length>0 || parsed.unknown.length>0 || parsed.ambiguous.length>0) && <div style={{overflowX:'auto'}}>
+          <table style={{width:'100%'}}>
+            <thead><tr><th>Call sign</th><th>Member</th><th>Role</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              {parsed.matches.map(m=><tr key={'member-'+m.id}>
+                <td><strong>{m.callSign || '—'}</strong></td><td>{nameOf(m)}</td><td>{kind==='exercise'?role:'Participant'}</td>
+                <td><span className="pact-attendance-status is-ready">Member — ready</span></td>
+                <td><button type="button" className="button button--sm button--secondary" aria-label={`Remove ${m.callSign || nameOf(m)}`} title={`Remove ${m.callSign || nameOf(m)}`} disabled={busy} onClick={()=>{setSelected(prev=>prev.filter(id=>id!==m.id));setRaw(prev=>tokensOf(prev).filter(token=>{const found=index.get(token)||[];return !(found.length===1 && found[0]===m.id);}).join('\n'));setReport(null);}}>×</button></td>
+              </tr>)}
+              {[...parsed.unknown.map(call=>({call,status:'Unmatched'})),...parsed.ambiguous.map(call=>({call,status:'Ambiguous'}))].map(item=><tr key={item.status+'-'+item.call}>
+                <td><strong>{item.call}</strong></td><td>—</td><td>—</td><td><span className="pact-attendance-status needs-review">{item.status}</span></td>
+                <td><button type="button" className="button button--sm button--secondary" aria-label={`Remove ${item.call}`} title={`Remove ${item.call}`} disabled={busy} onClick={()=>{setRaw(prev=>tokensOf(prev).filter(token=>token!==item.call).join('\n'));setReport(null);}}>×</button></td>
+              </tr>)}
+            </tbody>
+          </table>
+        </div>}
+        {parsed.unknown.length>0 && <p role="alert">Correct or remove unmatched call signs before recording.</p>}
+        {parsed.ambiguous.length>0 && <p role="alert">Remove ambiguous call signs and choose the correct members from the roster.</p>}
       </fieldset>
       <button type="submit" className="button button--primary" disabled={!ready}>{busy?'Recording attendance…':`Record verified attendance (${parsed.matches.length})`}</button>
     </form>
     {report && <div role="status" style={panel}><strong>{report.created} recorded · {report.existing} already recorded · {report.failed.length} failed</strong>{report.failed.length>0&&<ul>{report.failed.map((f,i)=><li key={i}>{f}</li>)}</ul>}</div>}
-    <p style={{fontSize:'0.85rem'}}>Enter only confirmed attendance. Non-admin recorders cannot record their own group attendance. Duplicate group uploads are skipped; existing self-submitted claims remain in the review queue but verified activities count only once toward certification.</p>
   </section>
-  <RecordedGroupAttendance members={members} selection={historySelection} onSelection={setHistorySelection}/>
-  </>;
+  <div hidden={view!=='history'}><RecordedGroupAttendance members={members} selection={historySelection} onSelection={setHistorySelection}/></div>
+  </div>;
 }
 
 
@@ -139,7 +158,7 @@ function RecordedGroupAttendance({members,selection,onSelection}) {
   const roster=new Map(members.map(m=>[m.id,m]));
   const rows=active?[...active.rows.values()].sort((a,b)=>String(roster.get(a.memberId)?.callSign||a.memberId).localeCompare(String(roster.get(b.memberId)?.callSign||b.memberId))):[];
   return <section style={panel}>
-    <h2>Recorded Participation</h2>
+    <h2>Activity Attendance History</h2>
     {error?<p role="alert">{error}</p>:records===null?<p>Loading recorded participation…</p>:!active?<p>No verified group attendance recorded.</p>:<>
       <label>Activity and date<select style={field} value={active.key} onChange={e=>onSelection(e.target.value)}>{activities.map(a=><option key={a.key} value={a.key}>{a.date} — {a.name}</option>)}</select></label>
       <p style={{marginTop:'0.75rem'}}><strong>{rows.length}</strong> {rows.length===1?'participant':'participants'} · Verified attendance</p>
