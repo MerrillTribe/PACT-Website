@@ -83,3 +83,78 @@
 }
 .pact-member-dashboard .pact-direct-verification--open form { margin-top: .25rem !important; }
 .pact-member-dashboard .pact-member-actions > p { margin-top: .65rem; }
+
+/* PACT roster full-page sticky headers */
+.pact-roster-page-frame {
+  container: pact-roster / inline-size;
+  min-width: 0;
+  width: 100%;
+}
+.pact-roster-page-scroll {
+  width: 100%;
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.pact-roster-page-scroll > table {
+  margin-bottom: 0;
+}
+/* Horizontal-only scrolling on small containers. Where all columns fit,
+   remove the overflow ancestor so position: sticky uses the page viewport. */
+@container pact-roster (min-width: 900px) {
+  .pact-roster-page-scroll--active {
+    overflow: visible;
+  }
+  .pact-roster-page-scroll--active > table {
+    overflow: visible;
+  }
+  .pact-roster-page-scroll--active > table > thead > tr > th {
+    position: sticky;
+    top: var(--ifm-navbar-height, 60px);
+    z-index: 2;
+  }
+}
+@container pact-roster (min-width: 800px) {
+  .pact-roster-page-scroll--archive {
+    overflow: visible;
+  }
+  .pact-roster-page-scroll--archive > table {
+    overflow: visible;
+  }
+  .pact-roster-page-scroll--archive > table > thead > tr > th {
+    position: sticky;
+    top: var(--ifm-navbar-height, 60px);
+    z-index: 2;
+  }
+}
+
+/* PACT roster filter layout: three plus two */
+.pact-roster-filter-frame {
+  container: pact-roster-filters / inline-size;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 1rem;
+}
+.pact-roster-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
+  gap: .75rem;
+}
+.pact-roster-filter-grid > label {
+  min-width: 0;
+}
+@container pact-roster-filters (min-width: 736px) {
+  /* Reserve the original four equal tracks; leave track four empty.
+     That preserves the width of the existing dropdowns. */
+  .pact-roster-filter-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .pact-roster-filter-engagement {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .pact-roster-filter-grid > label:last-child {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}

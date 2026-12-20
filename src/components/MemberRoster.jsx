@@ -3,6 +3,7 @@ import {MembershipStatusPanel,MembershipStatusTag,MembershipArchiveBox} from './
 import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import {districtName, districtNumber, DISTRICT_NAMES, NEIGHBORHOODS} from '../lib/pactDistricts';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {User, UserCheck, HelpCircle} from 'lucide-react';
 import './MemberRosterDetails.css';
 import {DirectRequirementVerification} from './TrainingVerification';
 import {createPortal} from 'react-dom';
@@ -10,6 +11,7 @@ import {
   collection,
   doc,
   getDocs,
+  getDocFromServer,
   query,
   where,
   runTransaction,
@@ -39,6 +41,85 @@ const sortByPactId = (a, b) =>
 const control = {width: '100%', padding: '0.55rem', maxWidth: '100%'};
 const cell = {padding: '0.4rem 0.35rem', verticalAlign: 'top', whiteSpace: 'normal', overflowWrap: 'anywhere', fontSize: '0.88rem'};
 
+// PACT compact roster table headers
+// PACT sticky roster header: CSS follows the page on wide layouts.
+const headerCell = {...cell, padding:'.55rem .4rem', verticalAlign:'middle',
+  backgroundColor:'var(--ifm-color-emphasis-100)',
+  boxShadow:'inset 0 -1px 0 var(--ifm-color-emphasis-300)',
+  textAlign:'center', fontSize:'.83rem', lineHeight:1.25, fontWeight:650};
+const centeredHeader = {...headerCell,textAlign:'center'};
+const centeredCell = {...cell,textAlign:'center'};
+const headerPeriod = {display:'block',marginTop:'.15rem',fontWeight:500,
+  fontSize:'.72rem',color:'var(--ifm-color-emphasis-700)'};
+
+// PACT portal account status
+// A roster profile and a linked portal login are different things.
+function PortalAccountStatus({status, pill = false, syncedAt = null}) {
+  const linked = status === 'linked';
+  const known = linked || status === 'unlinked';
+  const Icon = linked ? UserCheck : known ? User : HelpCircle;
+  const label = linked ? 'Portal Account Linked'
+    : known ? 'No Linked Account'
+    : status === 'loading' ? 'Portal Account Status Loading'
+    : 'Portal Account Status Unavailable';
+  const color = linked ? 'var(--ifm-color-success-contrast-foreground, var(--ifm-color-success))' : 'var(--ifm-color-emphasis-600)';
+  const style = pill ? {
+    display:'inline-flex', alignItems:'center', gap:'.3rem',
+    color, background:linked ? 'rgba(46, 160, 67, .12)' : 'var(--ifm-color-emphasis-100)'
+  } : {
+    display:'inline-flex', alignItems:'center', color, transform:'translateY(-1px)',
+    marginInlineStart:'.35rem'
+  };
+  return <span className={pill ? 'pact-member-chip' : undefined} style={style}
+    title={syncedAt ? label + ' · Synced ' + syncedAt.toLocaleString() : label} role={pill ? undefined : 'img'} aria-label={pill ? undefined : label}>
+    <Icon size={pill ? 14 : 15} strokeWidth={2} aria-hidden="true" />
+    {pill && label}
+  </span>;
+}
+
+// PACT leave/archive table status details
+// Membership status reason and notes belong to the immutable audit record,
+// not the general member profile. Read only the referenced current change.
+function ArchiveStatusCells({member,role}){
+  const uid = auth?.currentUser?.uid;
+  const id = member.id;
+  const status = membershipStatus(member);
+  const changeId = member.membershipStatusChangeId;
+  const allowed = (role === 'admin' || role === 'leader') && !!uid;
+  const validChangeId = typeof changeId === 'string' && !!changeId && !changeId.includes('/');
+  const identity = JSON.stringify([uid,role,id,status,changeId]);
+  const [result,setResult] = useState(null);
+  useEffect(()=>{
+    setResult(null);
+    if(!allowed || !validChangeId || !db) return;
+    let live = true;
+    getDocFromServer(doc(db,'membershipStatusChanges',changeId)).then(snap=>{
+      if(!live) return;
+      const entry = snap.exists() ? snap.data() : null;
+      if(!entry){
+        setResult({identity,state:'missing'}); return;
+      }
+      if(entry.memberId !== id || entry.newStatus !== status){
+        setResult({identity,state:'unavailable'}); return;
+      }
+      setResult({identity,state:'ready',reason:text(entry.reason),notes:text(entry.notes)});
+    }).catch(()=>{
+      if(live) setResult({identity,state:'unavailable'});
+    });
+    return ()=>{live=false;};
+  },[identity,allowed,validChangeId,id,status,changeId]);
+  const current = result?.identity === identity ? result : null;
+  const ready = current?.state === 'ready';
+  const label = !allowed ? 'Unavailable'
+    : !validChangeId || current?.state === 'missing' ? 'Not recorded'
+    : current?.state === 'unavailable' || !db ? 'Unavailable'
+    : 'Loading…';
+  return <>
+    <td style={cell}>{ready ? current.reason || 'Not recorded' : label}</td>
+    <td style={{...cell,whiteSpace:'pre-wrap'}}>{ready ? current.notes || '—' : label}</td>
+  </>;
+}
+
 export default function MemberRoster({newMemberFormTarget = null, ownMemberId = null, 
   role = 'member',
   onEditLocation = () => {},
@@ -47,6 +128,31 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
 }) {
   const canEdit = role === 'admin' || role === 'leader';
   const canAward = role === 'admin';
+  const accountUid = auth?.currentUser?.uid;
+  const [portalLinks,setPortalLinks] = useState({uid:null,status:'loading',ids:null});
+  useEffect(()=>{
+    setPortalLinks({uid:accountUid,status:'loading',ids:null});
+    // Account links are admin-only under the existing Firestore rules.
+    if(role !== 'admin' || !accountUid || !db) return;
+    let live = true;
+    const stop = onSnapshot(collection(db,'accountLinks'), snap=>{
+      if(!live) return;
+      if(snap.metadata.fromCache){
+        setPortalLinks({uid:accountUid,status:'unavailable',ids:null});
+        return;
+      }
+      const ids = new Set(snap.docs.map(d=>d.data().memberId).filter(id=>typeof id==='string' && id));
+      setPortalLinks({uid:accountUid,status:'ready',ids});
+    },()=>{
+      if(live) setPortalLinks({uid:accountUid,status:'unavailable',ids:null});
+    });
+    return ()=>{live=false;stop();};
+  },[role,accountUid]);
+  function portalAccountStatus(id){
+    if(portalLinks.uid !== accountUid) return 'loading';
+    if(portalLinks.status !== 'ready') return portalLinks.status;
+    return portalLinks.ids.has(id) ? 'linked' : 'unlinked';
+  }
   const [allMembers, setMembers] = useState([]);
   const members = useMemo(()=>allMembers.filter(isCurrentMember),[allMembers]);
   const leaveMembers = useMemo(()=>allMembers.filter(m=>membershipStatus(m)==='leave').sort(sortByPactId),[allMembers]);
@@ -77,9 +183,37 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
   const [memberError, setMemberError] = useState('');
   const [memberNotice, setMemberNotice] = useState('');
   const [search, setSearch] = useState('');
+  // PACT roster membership status filter
+  const [membershipFilter, setMembershipFilter] = useState('current');
+  const nonCurrentOnly = membershipFilter === 'leave' || membershipFilter === 'archived';
   const [district, setDistrict] = useState('all');
   const [level, setLevel] = useState('all');
   const [expandedId, setExpandedId] = useState(null);
+  // Leaders may read only the sanitized, per-member status when opening View.
+  const [leaderAccount,setLeaderAccount] = useState(null);
+  useEffect(()=>{
+    setLeaderAccount(null);
+    if(role !== 'leader' || !expandedId || !accountUid || !db) return;
+    let live = true;
+    const update = (status,syncedAt=null)=>{
+      if(live) setLeaderAccount({uid:accountUid,id:expandedId,status,syncedAt});
+    };
+    const stop = onSnapshot(doc(db,'portalAccountStatus',expandedId),snap=>{
+      if(snap.metadata.fromCache || !snap.exists()){
+        update('unavailable'); return;
+      }
+      const value = snap.data();
+      if(typeof value.linked !== 'boolean' || !value.syncedAt?.toDate){
+        update('unavailable'); return;
+      }
+      update(value.linked ? 'linked' : 'unlinked',value.syncedAt.toDate());
+    },()=>update('unavailable'));
+    return ()=>{live=false;stop();};
+  },[role,expandedId,accountUid]);
+  function leaderPortalAccountStatus(id){
+    return leaderAccount?.uid === accountUid && leaderAccount?.id === id
+      ? leaderAccount.status : 'loading';
+  }
   const [editingId, setEditingId] = useState(null);
   const [draft, setDraft] = useState({});
   const [originalProfile, setOriginalProfile] = useState(null);
@@ -165,16 +299,17 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
 
   const filtered = useMemo(() => {
     const term = search.toLowerCase().trim();
-    return members.filter(m => {
+    return allMembers.filter(m => {
+      if(membershipFilter !== 'all' && membershipStatus(m) !== membershipFilter) return false;
       const haystack = [m.id, m.memberId, m.name, m.firstName, m.lastName, m.callSign, m.gmrsCallSign]
         .map(text).join(' ').toLowerCase();
       return (!term || haystack.includes(term)) &&
         matchesCapability(capabilities, m.id, capabilityFilter) &&
         (district === 'all' || districtName(m.district) === district) &&
         (level === 'all' || certifiedLevel(m) === Number(level)) &&
-        (!engagement.ready || engagementFilter === 'all' || engagement.byId[m.id]?.status === engagementFilter);
+        (!engagement.ready || engagementFilter === 'all' || (isCurrentMember(m) && engagement.byId[m.id]?.status === engagementFilter));
     }).sort(sortByPactId);
-  }, [members, search, district, level, engagement, engagementFilter, capabilities, capabilityFilter]);
+  }, [allMembers, membershipFilter, search, district, level, engagement, engagementFilter, capabilities, capabilityFilter]);
 
   const withCallSign = useMemo(() => filtered.filter(m => Boolean(text(m.callSign))), [filtered]);
   const withoutCallSign = useMemo(() => filtered.filter(m => !text(m.callSign)), [filtered]);
@@ -313,24 +448,45 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
   }
 
   function renderGroup(group,archive=false){return (
-        <div key={group.label} style={{marginBottom: '1.5rem'}}>
+        <div key={group.label} className="pact-roster-page-frame" style={{marginBottom: '1.5rem'}}>
           {!archive && <h3>{group.label} ({group.rows.length})</h3>}
-          <div style={{overflowX: 'auto'}}><table className="table table--striped" style={{display:'table',width:'100%',tableLayout:'fixed',minWidth:'900px'}}>
-        <colgroup>{[20,8,12,15,11,11,16,7].map((w,i)=><col key={i} style={{width:w+'%'}}/>)}</colgroup>
-        <thead><tr><th style={cell}>Member</th><th style={cell}>Call sign</th><th style={cell}>District</th><th style={cell}>Certification</th><th style={cell} title="Verified participation records in the last 90 days">Recent Participation</th><th style={cell}>All Time Participation</th><th style={cell}>{archive ? 'Membership status' : 'Engagement'}</th><th style={cell}>Details</th></tr></thead>
+          <div role="region" aria-label={group.label+' table'} tabIndex={0}
+            className={'pact-roster-page-scroll '+(archive?'pact-roster-page-scroll--archive':'pact-roster-page-scroll--active')}>
+            <table className="table table--striped" style={{display:'table',width:'100%',tableLayout:'fixed',minWidth:archive?'800px':'900px',marginBottom:0}}>
+        <colgroup>{(archive?[18,10,12,16,25,12,7]:[20,8,12,15,11,11,16,7]).map((w,i)=><col key={i} style={{width:w+'%'}}/>)}</colgroup>
+        <thead><tr>
+          <th scope="col" style={headerCell}>Member</th>
+          <th scope="col" style={headerCell}>Call Sign</th>
+          <th scope="col" style={headerCell}>District</th>
+          {archive ? <>
+            <th scope="col" style={headerCell}>Reason</th>
+            <th scope="col" style={headerCell}>Notes</th>
+          </> : <>
+            <th scope="col" style={headerCell}>Certification</th>
+            <th scope="col" style={centeredHeader} title="Verified participation records in the last 90 days">Participation<span style={headerPeriod}>Last 90 Days</span></th>
+            <th scope="col" style={centeredHeader}>Participation<span style={headerPeriod}>All Time</span></th>
+          </>}
+          <th scope="col" style={headerCell}>{archive ? 'Membership Status' : 'Engagement'}</th>
+          <th scope="col" style={centeredHeader}>Details</th>
+        </tr></thead>
         <tbody>{group.rows.map(m => <React.Fragment key={m.id}>
           <tr>
-            <td style={cell}><strong>{fullName(m)}</strong><div><small>{m.id}</small></div></td>
+            <td style={cell}><strong>{fullName(m)}</strong><div><small style={{display:'inline-flex',alignItems:'center',flexWrap:'wrap',gap:'.2rem .4rem'}}>
+              <span style={{display:'inline-flex',alignItems:'center'}}><span>{m.id}</span>{role === 'admin' && <PortalAccountStatus status={portalAccountStatus(m.id)}/>}</span>
+              {!archive && !isCurrentMember(m) && <MembershipStatusTag member={m}/>}
+            </small></div></td>
             <td style={cell}>{text(m.callSign) || '—'}</td>
             
             
             
             <td style={cell}>{districtName(m.district) || '—'}</td>
-            <td style={cell}>Level {certifiedLevel(m)} · {LEVELS[certifiedLevel(m)]}</td>
-            <td style={cell}>{engagement.ready ? engagement.byId[m.id]?.total ?? 0 : "—"}</td>
-            <td style={cell}>{engagement.ready ? engagement.byId[m.id]?.allTime ?? 0 : "—"}</td>
-            <td style={cell}>{archive ? <MembershipStatusTag member={m}/> : engagement.ready ? <EngagementTag status={engagement.byId[m.id]?.status}/> : "—"}</td>
-            <td style={cell}><button type="button" style={{whiteSpace:"nowrap",overflowWrap:"normal",wordBreak:"normal",minWidth:"max-content"}} aria-haspopup="dialog" disabled={saving} onClick={() => {setMemberError('');setMemberNotice('');setEditingId(null);setExpandedId(m.id);}}>View</button></td>
+            {archive ? <ArchiveStatusCells member={m} role={role}/> : <>
+              <td style={cell}>Level {certifiedLevel(m)} · {LEVELS[certifiedLevel(m)]}</td>
+              <td style={centeredCell}>{engagement.ready ? engagement.byId[m.id]?.total ?? 0 : "—"}</td>
+              <td style={centeredCell}>{engagement.ready ? engagement.byId[m.id]?.allTime ?? 0 : "—"}</td>
+            </>}
+            <td style={cell}>{archive ? <MembershipStatusTag member={m}/> : isCurrentMember(m) && engagement.ready ? <EngagementTag status={engagement.byId[m.id]?.status}/> : "—"}</td>
+            <td style={centeredCell}><button type="button" style={{whiteSpace:"nowrap",overflowWrap:"normal",wordBreak:"normal",minWidth:"max-content"}} aria-haspopup="dialog" disabled={saving} onClick={() => {setMemberError('');setMemberNotice('');setEditingId(null);setExpandedId(m.id);}}>View</button></td>
           </tr>
 
         </React.Fragment>)}</tbody>
@@ -378,7 +534,7 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
               {/* PACT expanded member dashboard */}
               <header className="pact-member-header">
                 <div><span className="pact-member-muted">Member profile</span><h3>{fullName(m)}{text(m.callSign) && <span className="pact-member-header-call"> · {text(m.callSign)}</span>}</h3></div>
-                <div className="pact-member-tags"><span className="pact-member-chip">{m.id}</span><span className="pact-member-chip">{districtName(m.district) || 'District not recorded'}</span><span className="pact-member-chip pact-member-cert">Level {certifiedLevel(m)} — {LEVELS[certifiedLevel(m)]}</span></div>
+                <div className="pact-member-tags"><span className="pact-member-chip">{m.id}</span><span className="pact-member-chip">{districtName(m.district) || 'District not recorded'}</span><span className="pact-member-chip pact-member-cert">Level {certifiedLevel(m)} — {LEVELS[certifiedLevel(m)]}</span>{role === 'admin' && <PortalAccountStatus status={portalAccountStatus(m.id)} pill/>}{role === 'leader' && <PortalAccountStatus status={leaderPortalAccountStatus(m.id)} syncedAt={leaderAccount?.id === m.id && leaderAccount?.uid === accountUid ? leaderAccount.syncedAt : null} pill/>}</div>
               </header>
               <div className="pact-member-grid">
                 <section className="pact-member-card">
@@ -436,7 +592,6 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
   return (
     <section aria-label="PACT leadership membership roster" style={{marginBottom: '2rem'}}>
 
-      {!loading && !error && !filtered.length && <p>No matching members.</p>}
       {/* Membership Map */}
       {!loading && !error && <MemberEngagement members={members} historicalMembers={allMembers} engagement={engagement}/>}
       {mapContent}
@@ -470,8 +625,19 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
           </div>;
         })}
       </div>
-      <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.75rem', marginBottom: '1rem'}}>
-        
+      <div className="pact-roster-filter-frame">
+      <div className="pact-roster-filter-grid">
+        <label>Membership Status<select style={control} value={membershipFilter}
+          onChange={e=>{
+            const next=e.target.value;
+            setMembershipFilter(next);
+            if(next==='leave' || next==='archived') setEngagementFilter('all');
+          }}>
+          <option value="current">Current members</option>
+          <option value="leave">Members on leave</option>
+          <option value="archived">Archived members</option>
+          <option value="all">All members</option>
+        </select></label>
         <label>District<select style={control} value={district} onChange={e => setDistrict(e.target.value)}>
           <option value="all">All districts</option>
           {districts.map(v => <option key={v} value={v}>{v}</option>)}
@@ -480,15 +646,17 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
           <option value="all">All levels</option>
           {Object.entries(LEVELS).map(([num, name]) => <option key={num} value={num}>Level {num} · {name}</option>)}
         </select></label>
-        <label>Engagement<select style={control} disabled={!engagement.ready} value={engagementFilter} onChange={e=>setEngagementFilter(e.target.value)}><option value="all">All engagement levels</option>{statuses.map(v=><option key={v}>{v}</option>)}</select></label>
+        <label className="pact-roster-filter-engagement">Engagement<select style={control} disabled={!engagement.ready || nonCurrentOnly} value={engagementFilter} onChange={e=>setEngagementFilter(e.target.value)}><option value="all">All engagement levels</option>{statuses.map(v=><option key={v}>{v}</option>)}</select></label>
         
       <CapabilityFilter value={capabilityFilter} onChange={setCapabilityFilter} disabled={!capabilities.ready}/>
+      </div>
       </div>
       <MembershipArchiveBox title="Members on Leave" rows={leaveMembers} renderGroup={renderGroup} loading={loading} error={error}/>
       <MembershipArchiveBox title="Membership Archive" rows={archivedMembers} renderGroup={renderGroup} loading={loading} error={error}/>
       <div style={{marginBottom:"1rem"}}><label>Search members<input style={control} type="search" placeholder="Name, call sign, PACT ID" value={search} onChange={e => setSearch(e.target.value)}/></label></div>
       <button type="button" disabled={loading || saving} onClick={loadMembers} style={{marginBottom: '1rem'}}>{loading ? 'Loading…' : 'Refresh roster'}</button>
 
+      {!loading && !error && !filtered.length && <p>No matching members.</p>}
       {!!filtered.length && [
         {label:'Members with Amateur Call Signs',rows:withCallSign},
         {label:'Members without Amateur Call Signs',rows:withoutCallSign},

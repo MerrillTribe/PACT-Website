@@ -95,7 +95,7 @@ export default function AccountApprovals({role, onPendingCount}) {
             {role === 'admin' && matchedMember && (
               <div>
                 <p>After verifying identity, run this on the secure administrator Mac:</p>
-                <pre style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}}>{`cd ~/Documents/pact-firebase-import && python3 approve_claim.py --uid ${claim.uid} --member-id ${selectedId} --credentials service-account.json`}</pre>
+                <pre style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}}>{`cd ~/Documents/pact-firebase-import && python3 approve_claim.py --uid ${claim.uid} --member-id ${selectedId} --credentials service-account.json && python3 sync_portal_status.py --credentials service-account.json --apply`}</pre>
               </div>
             )}
             {role !== 'admin' && <p>Ask a PACT administrator to finish the secure account link.</p>}
