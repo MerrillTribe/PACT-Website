@@ -2,7 +2,7 @@ import {districtName, districtNumber, DISTRICT_NAMES, NEIGHBORHOODS} from '../li
 import React, {useEffect, useMemo, useState} from 'react';
 import {collection, doc, query, where} from 'firebase/firestore';
 import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
-import {attendanceRecords, usableHistory, monthlyCounts} from './participationHistory.mjs';
+import {attendanceRecords, usableHistory, monthlyCounts, emptyCategoryTotals, historicalCategoryTotals} from './participationHistory.mjs';
 import {db} from '../lib/pactFirebase';
 
 const monthLabel = key => new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(key+'-01T12:00:00Z'));
@@ -49,11 +49,11 @@ export function useMemberEngagement(members, role){
   return useMemo(()=>{
     const error=Object.values(live.errors).filter(Boolean).join('; ');
     const ready=allowed&&key!==null&&live.key===key&&live.net!==null&&live.group!==null&&!error;
-    const byId=Object.fromEntries(members.map(m=>[m.id,{total:0,allTime:0,net:0,event:0,interface:0,exercise:0,last:null,history:[],status:statuses[3]}]));
+    const byId=Object.fromEntries(members.map(m=>[m.id,{total:0,allTime:0,allTimeByKind:emptyCategoryTotals(),net:0,event:0,interface:0,exercise:0,last:null,history:[],status:statuses[3]}]));
     const cutoff=shift(day,-89), records=ready?attendanceRecords(members,live.net,live.group,day):[];
     if(ready){
-      if(history)for(const m of members){const old=history.byId[m.id];byId[m.id].allTime=old.total;byId[m.id].last=old.last;}
-      for(const r of records){const x=byId[r.id];x.allTime++;if(!x.last||r.date>x.last)x.last=r.date;if(r.date>=cutoff){x[r.kind]++;x.total++;x.history.push({kind:r.kind,date:r.date,name:r.name});}}
+      if(history)for(const m of members){const old=history.byId[m.id];byId[m.id].allTime=old.total;byId[m.id].allTimeByKind=historicalCategoryTotals(old);byId[m.id].last=old.last;}
+      for(const r of records){const x=byId[r.id];x.allTime++;if(x.allTimeByKind)x.allTimeByKind[r.kind]++;if(!x.last||r.date>x.last)x.last=r.date;if(r.date>=cutoff){x[r.kind]++;x.total++;x.history.push({kind:r.kind,date:r.date,name:r.name});}}
       Object.values(byId).forEach(x=>{x.status=classify(x.total,x.allTime);x.history.sort((a,b)=>b.date.localeCompare(a.date));});
     }
     return {ready,error,byId,records,today:day,history};

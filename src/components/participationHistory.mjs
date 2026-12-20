@@ -1,5 +1,14 @@
 // Historical attendance summaries contain no contact information.
 export const kinds=['net','event','interface','exercise'];
+export const emptyCategoryTotals=()=>Object.fromEntries(kinds.map(kind=>[kind,0]));
+export function historicalCategoryTotals(entry){
+  if(!entry || !Number.isSafeInteger(entry.total) || entry.total<0) return null;
+  const counts=entry.byKind;
+  if(counts==null) return entry.total===0 ? emptyCategoryTotals() : null;
+  if(!kinds.every(k=>Number.isSafeInteger(counts[k])&&counts[k]>=0)) return null;
+  if(kinds.reduce((sum,k)=>sum+counts[k],0)!==entry.total) return null;
+  return Object.fromEntries(kinds.map(k=>[k,counts[k]]));
+}
 export const shiftDay=(key,days)=>{const d=new Date(key+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);};
 export const validDay=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
 export function attendanceRecords(members,net,group,today){
@@ -11,9 +20,9 @@ export function attendanceRecords(members,net,group,today){
 }
 export function buildHistory(members,net,group,today){
  const cutoff=shiftDay(today,-89).slice(0,7)+'-01';
- const byId=Object.fromEntries(members.map(m=>[m.id,{total:0,last:null,months:{}}]));
+ const byId=Object.fromEntries(members.map(m=>[m.id,{total:0,last:null,months:{},byKind:emptyCategoryTotals()}]));
  const d=new Date(today.slice(0,7)+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()-23);const first=d.toISOString().slice(0,7);
- for(const r of attendanceRecords(members,net,group,today)){if(r.date>=cutoff)continue;const x=byId[r.id];x.total++;if(!x.last||r.date>x.last)x.last=r.date;const month=r.date.slice(0,7);if(month>=first)x.months[month]=(x.months[month]||0)|(1<<kinds.indexOf(r.kind));}
+ for(const r of attendanceRecords(members,net,group,today)){if(r.date>=cutoff)continue;const x=byId[r.id];x.total++;x.byKind[r.kind]++;if(!x.last||r.date>x.last)x.last=r.date;const month=r.date.slice(0,7);if(month>=first)x.months[month]=(x.months[month]||0)|(1<<kinds.indexOf(r.kind));}
  return {version:1,cutoff,today,byId};
 }
 export function usableHistory(h,today){return !!h&&h.version===1&&validDay(h.cutoff)&&h.cutoff.endsWith('-01')&&h.cutoff<=shiftDay(today,-89)&&validDay(h.today)&&h.today<=today&&h.byId&&typeof h.byId==='object'&&!Array.isArray(h.byId);}

@@ -39,7 +39,7 @@ const sortByPactId = (a, b) =>
     String(b.id || b.memberId || ''), undefined, {numeric: true, sensitivity: 'base'}
   );
 const control = {width: '100%', padding: '0.55rem', maxWidth: '100%'};
-const cell = {padding: '0.4rem 0.35rem', verticalAlign: 'top', whiteSpace: 'normal', overflowWrap: 'anywhere', fontSize: '0.88rem'};
+const cell = {padding: '0.4rem 0.35rem', verticalAlign: 'middle', textAlign: 'center', whiteSpace: 'normal', overflowWrap: 'anywhere', fontSize: '0.88rem'};
 
 // PACT compact roster table headers
 // PACT sticky roster header: CSS follows the page on wide layouts.
@@ -49,6 +49,27 @@ const headerCell = {...cell, padding:'.55rem .4rem', verticalAlign:'middle',
   textAlign:'center', fontSize:'.83rem', lineHeight:1.25, fontWeight:650};
 const centeredHeader = {...headerCell,textAlign:'center'};
 const centeredCell = {...cell,textAlign:'center'};
+// PACT roster participation breakdown
+const rosterParticipationKinds = [['net','Nets'],['event','Events'],['interface','Meetings'],['exercise','Exercises']];
+function RosterParticipation({data,ready,lifetime=false}){
+  if(!ready || !data) return <span>—</span>;
+  const counts=lifetime ? data.allTimeByKind : data;
+  const total=lifetime ? data.allTime : data.total;
+  const described=lifetime ? 'All-time participation' : 'Participation in the last 90 days';
+  return <div title={!counts ? 'All-time category totals require an administrator to Refresh All Statistics.' : described}>
+    <strong style={{display:'block',fontSize:'1.05rem',lineHeight:1.25,marginBottom:'.2rem',fontVariantNumeric:'tabular-nums'}}
+      aria-label={described+' total: '+total}>{total}</strong>
+    <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:'.1rem .2rem',
+      fontSize:'.68rem',lineHeight:1.35,fontVariantNumeric:'tabular-nums',overflowWrap:'normal'}}>
+      {rosterParticipationKinds.map(([kind,label])=>{
+        const count=counts?.[kind];
+        return <span key={kind} style={{color:count==null || count===0 ? 'var(--ifm-color-emphasis-600)' : 'var(--ifm-color-emphasis-800)'}}>
+          {label}: <strong>{count ?? '—'}</strong>
+        </span>;
+      })}
+    </div>
+  </div>;
+}
 const headerPeriod = {display:'block',marginTop:'.15rem',fontWeight:500,
   fontSize:'.72rem',color:'var(--ifm-color-emphasis-700)'};
 
@@ -453,7 +474,7 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
           <div role="region" aria-label={group.label+' table'} tabIndex={0}
             className={'pact-roster-page-scroll '+(archive?'pact-roster-page-scroll--archive':'pact-roster-page-scroll--active')}>
             <table className="table table--striped" style={{display:'table',width:'100%',tableLayout:'fixed',minWidth:archive?'800px':'900px',marginBottom:0}}>
-        <colgroup>{(archive?[18,10,12,16,25,12,7]:[20,8,12,15,11,11,16,7]).map((w,i)=><col key={i} style={{width:w+'%'}}/>)}</colgroup>
+        <colgroup>{(archive?[18,10,12,16,25,12,7]:[20,8,10,11,14,14,16,7]).map((w,i)=><col key={i} style={{width:w+'%'}}/>)}</colgroup>
         <thead><tr>
           <th scope="col" style={headerCell}>Member</th>
           <th scope="col" style={headerCell}>Call Sign</th>
@@ -462,7 +483,7 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
             <th scope="col" style={headerCell}>Reason</th>
             <th scope="col" style={headerCell}>Notes</th>
           </> : <>
-            <th scope="col" style={headerCell}>Certification</th>
+            <th scope="col" style={{...headerCell,whiteSpace:"nowrap",overflowWrap:"normal",wordBreak:"normal"}}>Certification</th>
             <th scope="col" style={centeredHeader} title="Verified participation records in the last 90 days">Participation<span style={headerPeriod}>Last 90 Days</span></th>
             <th scope="col" style={centeredHeader}>Participation<span style={headerPeriod}>All Time</span></th>
           </>}
@@ -471,7 +492,7 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
         </tr></thead>
         <tbody>{group.rows.map(m => <React.Fragment key={m.id}>
           <tr>
-            <td style={cell}><strong>{fullName(m)}</strong><div><small style={{display:'inline-flex',alignItems:'center',flexWrap:'wrap',gap:'.2rem .4rem'}}>
+            <td style={cell}><strong>{fullName(m)}</strong><div><small style={{display:'inline-flex',alignItems:'center',justifyContent:'center',flexWrap:'wrap',gap:'.2rem .4rem'}}>
               <span style={{display:'inline-flex',alignItems:'center'}}><span>{m.id}</span>{role === 'admin' && <PortalAccountStatus status={portalAccountStatus(m.id)}/>}</span>
               {!archive && !isCurrentMember(m) && <MembershipStatusTag member={m}/>}
             </small></div></td>
@@ -481,9 +502,9 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
             
             <td style={cell}>{districtName(m.district) || '—'}</td>
             {archive ? <ArchiveStatusCells member={m} role={role}/> : <>
-              <td style={cell}>Level {certifiedLevel(m)} · {LEVELS[certifiedLevel(m)]}</td>
-              <td style={centeredCell}>{engagement.ready ? engagement.byId[m.id]?.total ?? 0 : "—"}</td>
-              <td style={centeredCell}>{engagement.ready ? engagement.byId[m.id]?.allTime ?? 0 : "—"}</td>
+              <td style={cell} title={'Level '+certifiedLevel(m)+' · '+LEVELS[certifiedLevel(m)]}>Level {certifiedLevel(m)}</td>
+              <td style={centeredCell}><RosterParticipation data={engagement.byId[m.id]} ready={engagement.ready}/></td>
+              <td style={centeredCell}><RosterParticipation data={engagement.byId[m.id]} ready={engagement.ready} lifetime/></td>
             </>}
             <td style={cell}>{archive ? <MembershipStatusTag member={m}/> : isCurrentMember(m) && engagement.ready ? <EngagementTag status={engagement.byId[m.id]?.status}/> : "—"}</td>
             <td style={centeredCell}><button type="button" style={{whiteSpace:"nowrap",overflowWrap:"normal",wordBreak:"normal",minWidth:"max-content"}} aria-haspopup="dialog" disabled={saving} onClick={() => {setMemberError('');setMemberNotice('');setEditingId(null);setExpandedId(m.id);}}>View</button></td>
@@ -656,6 +677,10 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
       <div style={{marginBottom:"1rem"}}><label>Search members<input style={control} type="search" placeholder="Name, call sign, PACT ID" value={search} onChange={e => setSearch(e.target.value)}/></label></div>
       <button type="button" disabled={loading || saving} onClick={loadMembers} style={{marginBottom: '1rem'}}>{loading ? 'Loading…' : 'Refresh roster'}</button>
 
+      {engagement.ready && filtered.some(m=>engagement.byId[m.id] && !engagement.byId[m.id].allTimeByKind) &&
+        <p style={{fontSize:'.82rem',color:'var(--ifm-color-emphasis-700)'}} role="status">
+          {role==='admin' ? 'Refresh All Statistics to populate missing all-time category totals.' : 'An administrator must refresh statistics to populate missing all-time category totals.'}
+        </p>}
       {!loading && !error && !filtered.length && <p>No matching members.</p>}
       {!!filtered.length && [
         {label:'Members with Amateur Call Signs',rows:withCallSign},
