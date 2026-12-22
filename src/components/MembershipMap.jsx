@@ -5,6 +5,7 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {collection, doc, serverTimestamp, setDoc} from 'firebase/firestore';
 import {auth, db} from '../lib/pactFirebase';
 import 'leaflet/dist/leaflet.css';
+import {districts as districtBoundaries} from '../data/districts';
 
 const PROVO = [40.2338, -111.6585];
 const IDLE_COORDS = {lat: '', lng: ''};
@@ -86,6 +87,45 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
       }).addTo(map);
       mapRef.current = map;
       layerRef.current = L.layerGroup().addTo(map);
+      // PACT shared district boundary layer
+      // Keep the polygons and labels below the interactive member/location pins.
+      const districtPane = map.createPane('pactDistrictBoundaries');
+      districtPane.style.zIndex = '350';
+      districtPane.style.pointerEvents = 'none';
+      const labelPane = map.createPane('pactDistrictLabels');
+      labelPane.style.zIndex = '390';
+      labelPane.style.pointerEvents = 'none';
+
+      const districtLayer = L.layerGroup();
+      districtBoundaries.forEach(boundary => {
+        const polygon = L.polygon(boundary.positions, {
+          pane: 'pactDistrictBoundaries',
+          color: boundary.color,
+          fillColor: boundary.color,
+          fillOpacity: 0.12,
+          weight: 1.5,
+          opacity: 0.75,
+          interactive: false,
+        });
+        const label = document.createElement('span');
+        label.textContent = `D${boundary.id}`;
+        label.title = boundary.name;
+        label.style.fontWeight = '700';
+        polygon.bindTooltip(label, {
+          permanent: true,
+          direction: 'center',
+          pane: 'pactDistrictLabels',
+          interactive: false,
+          opacity: 0.9,
+        });
+        polygon.addTo(districtLayer);
+      });
+      // District boundaries are hidden until enabled in the layer control.
+      L.control.layers({}, {'Show District Boundaries': districtLayer}, {
+        position: 'topright',
+        collapsed: false,
+        autoZIndex: false,
+      }).addTo(map);
       setMapReady(true);
       map.on('click', event => { if (pickCallbackRef.current) pickCallbackRef.current(event.latlng.lat, event.latlng.lng); });
       setTimeout(() => { if (!cancelled) map.invalidateSize(); }, 150);
@@ -209,7 +249,7 @@ export default function MembershipMap({role = 'leader', selectedMemberId = '', o
       <div className={isAdmin ? "pact-location-layout" : "pact-location-layout pact-location-layout--view"}>
         <div className="pact-location-map-column">
       <div ref={containerRef} style={{height: 470, width: '100%', borderRadius: 12, border: '1px solid var(--ifm-color-emphasis-300)', zIndex: 0}} />
-      <p className="pact-location-legend">Blue: call sign on file · Gray: no call sign. Do not treat pin positions as dispatch-verified until reviewed.</p>
+      <p className="pact-location-legend">Blue: call sign on file · Gray: no call sign.</p>
         </div>
       {isAdmin && (
         <div style={{border: '1px solid var(--ifm-color-emphasis-300)', borderRadius: 12, padding: '1rem', marginTop: 0}}>

@@ -1,5 +1,5 @@
 import {isCurrentMember,membershipStatus} from '../lib/membershipStatus.mjs';
-import {MembershipStatusPanel,MembershipStatusTag,MembershipArchiveBox} from './MembershipStatus';
+import {MembershipStatusPanel,MembershipStatusTag} from './MembershipStatus';
 import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import {districtName, districtNumber, DISTRICT_NAMES, NEIGHBORHOODS} from '../lib/pactDistricts';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
@@ -610,6 +610,26 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
   const licensed = members.filter(m => Boolean(text(m.callSign)) ||
     ['technician', 'general', 'extra', 'amateur extra'].includes(text(m.licenseType).toLowerCase())).length;
 
+  // The overview always describes current members, independent of roster filters.
+  const rosterPercent = count => members.length ? 100 * count / members.length : 0;
+  const rosterCertified = members.filter(m => certifiedLevel(m) > 0).length;
+  const rosterLevelColors = ['#8793a1', '#57966d', '#3f85b5', '#22845a', '#8067bb'];
+  const rosterLevels = Object.keys(LEVELS).map(num => {
+    const count = members.filter(m => certifiedLevel(m) === Number(num)).length;
+    return {num, count, percent: rosterPercent(count), color: rosterLevelColors[Number(num)]};
+  });
+  const rosterStatuses = [
+    {value:'current',label:'Current Members',count:members.length},
+    {value:'leave',label:'On Leave',count:leaveMembers.length},
+    {value:'archived',label:'Archived',count:archivedMembers.length},
+    {value:'all',label:'All Members',count:allMembers.length},
+  ];
+  const rosterStatusCount = rosterStatuses.find(item => item.value === membershipFilter)?.count ?? 0;
+  function resetRosterFilters() {
+    setSearch(''); setDistrict('all'); setLevel('all'); setEngagementFilter('all'); setCapabilityFilter('all');
+  }
+
+
   return (
     <section aria-label="PACT leadership membership roster" style={{marginBottom: '2rem'}}>
 
@@ -621,44 +641,40 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
       
       {error && <p role="alert" style={{color: 'var(--ifm-color-danger)'}}>{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      <div style={{display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '1rem'}}>
-        <div><strong style={{fontSize: "2rem", lineHeight: 1.2, display: "block", fontVariantNumeric: "tabular-nums", marginBottom: "0.25rem"}}>{members.length}</strong><div>Current members</div></div>
-        <div><strong style={{fontSize: "2rem", lineHeight: 1.2, display: "block", fontVariantNumeric: "tabular-nums", marginBottom: "0.25rem"}}>{leaveMembers.length}</strong><div>On leave</div></div>
-        <div><strong style={{fontSize: "2rem", lineHeight: 1.2, display: "block", fontVariantNumeric: "tabular-nums", marginBottom: "0.25rem"}}>{archivedMembers.length}</strong><div>Archived</div></div>
-        <div><strong style={{fontSize: "2rem", lineHeight: 1.2, display: "block", fontVariantNumeric: "tabular-nums", marginBottom: "0.25rem"}}>{licensed}</strong><div>Amateur operators recorded</div></div>
-        <div><strong style={{fontSize: "2rem", lineHeight: 1.2, display: "block", fontVariantNumeric: "tabular-nums", marginBottom: "0.25rem"}}>{members.filter(m => certifiedLevel(m) > 0).length}</strong><div>Certified members</div></div>
-        <div><strong style={{fontSize: "2rem", lineHeight: 1.2, display: "block", fontVariantNumeric: "tabular-nums", marginBottom: "0.25rem"}}>{filtered.length}</strong><div>Matching filters</div></div>
+      {/* PACT compact roster layout */}
+      <div className="pact-roster-summary">
+        <div className="pact-roster-stat">
+          <span>Current members</span><strong>{members.length}</strong>
+        </div>
+        <div className="pact-roster-stat">
+          <span>Amateur operators</span><strong>{licensed}</strong>
+          <small>{rosterPercent(licensed).toFixed(1)}% of current members</small>
+        </div>
+        <div className="pact-roster-stat">
+          <span>Certified members</span><strong>{rosterCertified}</strong>
+          <small>{rosterPercent(rosterCertified).toFixed(1)}% of current members</small>
+        </div>
       </div>
-      <div style={{marginBottom: '1.25rem'}}>
+      <div className="pact-roster-certification">
         <h3>Certification Levels</h3>
-        {Object.entries(LEVELS).map(([num, name]) => {
-          const count = members.filter(m => certifiedLevel(m) === Number(num)).length;
-          const percent = members.length ? count / members.length * 100 : 0;
-          const colors = ['#8793a1', '#57966d', '#3f85b5', '#22845a', '#8067bb'];
-          return <div key={num} style={{marginBottom: '0.65rem'}}>
-            <div style={{display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.9rem'}}>
-              <span>Level {num} · {name}</span>
-              <span><strong>{count}</strong> ({percent.toFixed(1)}%)</span>
-            </div>
-            <div style={{height: 14, borderRadius: 4, background: 'var(--ifm-color-emphasis-200)', overflow: 'hidden'}}>
-              <div style={{height: '100%', width: `${percent}%`, background: colors[Number(num)], borderRadius: 4}}/>
-            </div>
-          </div>;
-        })}
+        <div className="pact-roster-certification-bar" aria-hidden="true">
+          {rosterLevels.map(({num,percent,color}) => <span key={num} style={{width:`${percent}%`,background:color}}/>)}
+        </div>
+        <div className="pact-roster-levels">
+          {rosterLevels.map(({num,count,percent,color}) => <div key={num} className="pact-roster-level" title={LEVELS[num]}>
+            <div className="pact-roster-level-label"><span aria-hidden="true" style={{background:color}}/>Level {num}</div>
+            <strong>{count}</strong><small>{percent.toFixed(1)}%</small>
+          </div>)}
+        </div>
       </div>
-      <div className="pact-roster-filter-frame">
-      <div className="pact-roster-filter-grid">
-        <label>Membership Status<select style={control} value={membershipFilter}
-          onChange={e=>{
-            const next=e.target.value;
-            setMembershipFilter(next);
-            if(next==='leave' || next==='archived') setEngagementFilter('all');
-          }}>
-          <option value="current">Current members</option>
-          <option value="leave">Members on leave</option>
-          <option value="archived">Archived members</option>
-          <option value="all">All members</option>
-        </select></label>
+      <div className="pact-roster-status-tabs" role="group" aria-label="Membership status">
+        {rosterStatuses.map(({value,label,count}) => <button key={value} type="button" aria-pressed={membershipFilter===value}
+          onClick={() => {
+            setMembershipFilter(value);
+            if(value==='leave' || value==='archived') setEngagementFilter('all');
+          }}>{label} ({count})</button>)}
+      </div>
+      <div className="pact-roster-compact-filters">
         <label>District<select style={control} value={district} onChange={e => setDistrict(e.target.value)}>
           <option value="all">All districts</option>
           {districts.map(v => <option key={v} value={v}>{v}</option>)}
@@ -667,15 +683,20 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
           <option value="all">All levels</option>
           {Object.entries(LEVELS).map(([num, name]) => <option key={num} value={num}>Level {num} · {name}</option>)}
         </select></label>
-        <label className="pact-roster-filter-engagement">Engagement<select style={control} disabled={!engagement.ready || nonCurrentOnly} value={engagementFilter} onChange={e=>setEngagementFilter(e.target.value)}><option value="all">All engagement levels</option>{statuses.map(v=><option key={v}>{v}</option>)}</select></label>
+        <label>Engagement<select style={control} disabled={!engagement.ready || nonCurrentOnly} value={engagementFilter} onChange={e=>setEngagementFilter(e.target.value)}><option value="all">All engagement levels</option>{statuses.map(v=><option key={v}>{v}</option>)}</select></label>
         
       <CapabilityFilter value={capabilityFilter} onChange={setCapabilityFilter} disabled={!capabilities.ready}/>
       </div>
+      <div className="pact-roster-search-row">
+        <label>Search members<input style={control} type="search" placeholder="Name, call sign, PACT ID" value={search} onChange={e => setSearch(e.target.value)}/></label>
+        <div className="pact-roster-search-actions">
+          <button type="button" disabled={loading || saving} onClick={loadMembers}>{loading ? 'Loading…' : 'Refresh roster'}</button>
+        </div>
       </div>
-      <MembershipArchiveBox title="Members on Leave" rows={leaveMembers} renderGroup={renderGroup} loading={loading} error={error}/>
-      <MembershipArchiveBox title="Membership Archive" rows={archivedMembers} renderGroup={renderGroup} loading={loading} error={error}/>
-      <div style={{marginBottom:"1rem"}}><label>Search members<input style={control} type="search" placeholder="Name, call sign, PACT ID" value={search} onChange={e => setSearch(e.target.value)}/></label></div>
-      <button type="button" disabled={loading || saving} onClick={loadMembers} style={{marginBottom: '1rem'}}>{loading ? 'Loading…' : 'Refresh roster'}</button>
+      <div className="pact-roster-search-meta">
+        <span className="pact-roster-match-count" role="status">{loading ? 'Loading roster…' : `Showing ${filtered.length} of ${rosterStatusCount} members`}</span>
+        <button type="button" onClick={resetRosterFilters}>Reset filters</button>
+      </div>
 
       {engagement.ready && filtered.some(m=>engagement.byId[m.id] && !engagement.byId[m.id].allTimeByKind) &&
         <p style={{fontSize:'.82rem',color:'var(--ifm-color-emphasis-700)'}} role="status">

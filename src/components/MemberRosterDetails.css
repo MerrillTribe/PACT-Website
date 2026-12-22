@@ -158,3 +158,85 @@
     grid-row: 2;
   }
 }
+
+
+/* PACT compact roster layout */
+.pact-roster-summary, .pact-roster-levels, .pact-roster-compact-filters {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+}
+.pact-roster-summary {
+  grid-template-columns: repeat(auto-fit,minmax(min(180px,100%),1fr));
+  margin-bottom: .85rem;
+}
+.pact-roster-stat, .pact-roster-certification {
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 10px;
+  padding: .75rem 1rem;
+  min-width: 0;
+}
+.pact-roster-stat {display:flex;flex-direction:column;gap:.15rem;}
+.pact-roster-stat > strong {
+  font-size: 1.9rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.pact-roster-stat > span {font-size:.9rem;}
+.pact-roster-stat > small, .pact-roster-level > small, .pact-roster-match-count {
+  color: var(--ifm-color-emphasis-700);
+  font-variant-numeric: tabular-nums;
+}
+.pact-roster-certification {margin-bottom:1.15rem;}
+.pact-roster-certification h3 {font-size:1.05rem;margin:0 0 .65rem;}
+.pact-roster-certification-bar {
+  display:flex;height:14px;overflow:hidden;border-radius:5px;
+  background:var(--ifm-color-emphasis-200);margin-bottom:.7rem;
+}
+.pact-roster-certification-bar > span {flex-shrink:0;height:100%;}
+.pact-roster-levels {grid-template-columns:repeat(auto-fit,minmax(min(90px,100%),1fr));gap:.4rem;}
+.pact-roster-level {text-align:center;display:grid;gap:.05rem;}
+.pact-roster-level > strong {font-size:1.25rem;font-variant-numeric:tabular-nums;line-height:1.2;}
+.pact-roster-level-label {display:flex;align-items:center;justify-content:center;gap:.35rem;font-size:.85rem;}
+.pact-roster-level-label > span {width:9px;height:9px;border-radius:2px;flex:none;}
+.pact-roster-status-tabs {
+  display:flex;align-items:stretch;gap:.25rem;flex-wrap:wrap;
+  border-bottom:1px solid var(--ifm-color-emphasis-300);margin-bottom:.85rem;
+}
+.pact-roster-status-tabs button {
+  appearance:none;background:transparent;border:0;border-bottom:3px solid transparent;
+  border-radius:5px 5px 0 0;padding:.65rem .8rem;color:var(--ifm-color-emphasis-800);
+  font:inherit;font-size:.9rem;cursor:pointer;white-space:nowrap;margin-bottom:-1px;
+}
+.pact-roster-status-tabs button:hover {background:var(--ifm-color-emphasis-100);}
+.pact-roster-status-tabs button[aria-pressed="true"] {
+  color:var(--ifm-color-primary);border-bottom-color:var(--ifm-color-primary);font-weight:700;
+}
+.pact-roster-compact-filters {
+  grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));
+  margin-bottom:.8rem;
+}
+.pact-roster-compact-filters > label {min-width:0;}
+.pact-roster-search-row {
+  display:flex;flex-wrap:wrap;align-items:flex-end;gap:.75rem;
+  margin-bottom:.55rem;
+}
+.pact-roster-search-row > label {flex:1 1 240px;min-width:0;}
+.pact-roster-search-row input {display:block;box-sizing:border-box;}
+.pact-roster-search-actions {display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;}
+.pact-roster-search-meta {
+  display:flex;align-items:center;justify-content:space-between;gap:.5rem;
+  flex-wrap:wrap;margin-bottom:.75rem;font-size:.85rem;
+}
+.pact-roster-search-meta button {white-space:nowrap;}
+.pact-roster-status-tabs button:focus-visible,
+.pact-roster-search-meta button:focus-visible {
+  outline:2px solid var(--ifm-color-primary);outline-offset:2px;
+}
+@media(max-width:520px) {
+  .pact-roster-summary {grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;}
+  .pact-roster-stat {padding:.6rem .7rem;}
+  .pact-roster-stat:first-child {grid-column:1/-1;}
+  .pact-roster-status-tabs button {flex:1 1 40%;padding:.5rem .4rem;}
+  .pact-roster-levels {grid-template-columns:repeat(3,minmax(0,1fr));row-gap:.8rem;}
+}
