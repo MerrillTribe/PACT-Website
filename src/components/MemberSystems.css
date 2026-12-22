@@ -1,0 +1,15 @@
+.pact-system-components{margin:.6rem 0;border-top:1px solid var(--ifm-color-emphasis-300)}
+.pact-system-component,.pact-system-edit-component{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.55rem 0;border-bottom:1px solid var(--ifm-color-emphasis-300);overflow-wrap:anywhere}
+.pact-system-component small,.pact-system-edit-component small,.pact-system-team-row summary small{display:block;color:var(--ifm-color-emphasis-700);font-size:.8rem}
+.pact-system-component>div:last-child{text-align:right;flex-shrink:0;max-width:45%}
+.pact-system-component .pact-system-alert{color:var(--ifm-color-danger-dark);font-weight:600}
+.pact-system-warning{background:#f6e4ae;color:#62480d}
+.pact-system-edit-component>div{flex:1;min-width:0}.pact-system-edit-component label{font-size:.8rem}.pact-system-edit-component input{display:block;width:75px;padding:.35rem;background:var(--ifm-background-color);color:var(--ifm-font-color-base);border:1px solid var(--ifm-color-emphasis-300);border-radius:5px}
+.pact-system-picker{display:flex;align-items:end;gap:.55rem;flex-wrap:wrap;margin:.8rem 0}.pact-system-picker label{flex:1 1 250px;font-weight:600}.pact-system-picker select{display:block;width:100%;padding:.55rem;background:var(--ifm-background-color);color:var(--ifm-font-color-base);border:1px solid var(--ifm-color-emphasis-300);border-radius:5px}
+.pact-system-team-row summary{display:flex;align-items:center;justify-content:space-between;gap:.6rem;cursor:pointer;flex-wrap:wrap}.pact-system-team-row summary::before{content:'▸';}.pact-system-team-row[open] summary::before{content:'▾'}.pact-system-team-row summary>div{flex:1;min-width:0}
+.pact-kit-heading h4{margin:0}.pact-kit-heading small{color:var(--ifm-color-emphasis-700)}
+.pact-kit-empty{border:1px dashed var(--ifm-color-emphasis-300);border-radius:8px;padding:.85rem;margin:.6rem 0;color:var(--ifm-color-emphasis-700)}
+.pact-kit-picker{border:1px solid var(--ifm-color-emphasis-300);border-radius:8px;padding:.75rem;margin:.75rem 0}
+.pact-kit-picker label{display:block;font-weight:600}.pact-kit-picker input{display:block;width:100%;padding:.55rem;border:1px solid var(--ifm-color-emphasis-300);border-radius:6px;background:var(--ifm-background-color);color:var(--ifm-font-color-base);font:inherit}
+.pact-kit-picker-list{max-height:285px;overflow:auto;margin-top:.5rem}
+.pact-system-availability-check{margin:.8rem 0}

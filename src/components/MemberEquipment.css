@@ -1,0 +1,44 @@
+.pact-equipment-panel{border:1px solid var(--ifm-color-emphasis-300);border-radius:12px;padding:1rem;margin:1.5rem 0}
+.pact-equipment-header{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap}.pact-equipment-header h2{margin:0}
+.pact-equipment-totals{display:flex;gap:1.75rem;flex-wrap:wrap;margin:1rem 0}.pact-equipment-totals strong{display:block;font-size:1.5rem}.pact-equipment-totals small{display:block;color:var(--ifm-color-emphasis-700)}
+.pact-equipment-form,.pact-equipment-category{margin:1rem 0;border-top:1px solid var(--ifm-color-emphasis-300);padding-top:1rem}
+.pact-equipment-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;padding:0;border:0;min-width:0;margin:0 0 1rem}
+.pact-equipment-fields label{display:flex;flex-direction:column;gap:.3rem;font-weight:600}.pact-equipment-fields input:not([type=checkbox]),.pact-equipment-fields textarea,.pact-equipment-fields select{padding:.55rem;border:1px solid var(--ifm-color-emphasis-300);border-radius:6px;background:var(--ifm-background-color);color:var(--ifm-font-color-base);font:inherit;font-weight:400;width:100%;min-width:0}
+.pact-equipment-wide{grid-column:1/-1}.pact-equipment-fields .pact-equipment-check,.pact-equipment-check{display:flex;flex-direction:row;align-items:center;gap:.5rem;font-weight:400}.pact-equipment-check input{flex:none}
+.pact-equipment-link-fields{border:0;padding:0;margin:1rem 0;min-width:0}.pact-equipment-link-fields legend{font-weight:650}.pact-equipment-link-fields details{border:1px solid var(--ifm-color-emphasis-300);border-radius:8px;padding:.6rem;margin:.4rem 0}.pact-equipment-link-fields summary{cursor:pointer;font-weight:600}
+.pact-equipment-cap-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:.45rem;margin-top:.65rem}
+.pact-equipment-row{border:1px solid var(--ifm-color-emphasis-300);border-radius:9px;padding:.75rem;margin:.5rem 0;overflow-wrap:anywhere}.pact-equipment-row p{margin:.5rem 0}.pact-equipment-row .pact-equipment-header small,.pact-equipment-table td small{display:block}
+.pact-equipment-muted,.pact-equipment-linked{color:var(--ifm-color-emphasis-700);font-size:.82rem}.pact-equipment-linked{display:block;margin-top:2px;overflow-wrap:anywhere}
+.pact-equipment-availability{background:var(--ifm-color-emphasis-200);color:var(--ifm-font-color-base);padding:.2rem .5rem;border-radius:5px;font-size:.8rem;font-weight:650;white-space:nowrap}.pact-equipment-available{background:#d6ead8;color:#245b30}
+.pact-equipment-chips{display:flex;gap:.3rem;flex-wrap:wrap;margin:.35rem 0}.pact-equipment-chips>span{font-size:.78rem;padding:.15rem .4rem;border:1px solid var(--ifm-color-emphasis-300);border-radius:6px;background:var(--ifm-color-emphasis-100)}
+.pact-equipment-actions{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-top:.75rem}.pact-equipment-note{margin:.75rem 0 0;color:var(--ifm-color-emphasis-700)}
+.pact-equipment-table-scroll{overflow-x:auto}.pact-equipment-table{display:table;width:100%;min-width:760px;margin:0;font-size:.88rem}.pact-equipment-table th,.pact-equipment-table td{padding:.5rem;vertical-align:middle;overflow-wrap:anywhere}
+@media(max-width:600px){.pact-equipment-fields{grid-template-columns:1fr}.pact-equipment-totals{gap:1rem}}
+
+/* Combined member equipment and systems workspace */
+.pact-equipment-workspace-header{padding-bottom:.8rem;border-bottom:1px solid var(--ifm-color-emphasis-300)}
+.pact-equipment-view-toggle{display:inline-flex;gap:3px;padding:3px;border:1px solid var(--ifm-color-emphasis-200);border-radius:8px;background:var(--ifm-color-emphasis-100)}
+.pact-equipment-view-toggle button{font:inherit;font-size:.85rem;font-weight:500;line-height:1.35;padding:.4rem .85rem;cursor:pointer;border-radius:5px;border:1px solid transparent;background:transparent;color:var(--ifm-color-emphasis-700)}
+.pact-equipment-view-toggle button[aria-pressed=true]{border-color:var(--ifm-color-emphasis-300);background:var(--ifm-background-color);color:var(--ifm-font-color-base);font-weight:650}
+.pact-equipment-embedded{padding-top:.75rem}
+.pact-equipment-embedded-actions{justify-content:flex-end}
+.pact-equipment-panel>[hidden]{display:none!important}
+.pact-equipment-sample{border:1px dashed var(--ifm-color-emphasis-400);border-radius:9px;background:var(--ifm-color-emphasis-100);padding:.85rem;margin:.8rem 0}
+.pact-equipment-sample-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.5rem}
+.pact-equipment-sample-heading span{font-size:.75rem;color:var(--ifm-color-emphasis-700);font-weight:600}
+.pact-equipment-sample-list{margin-bottom:.75rem}
+.pact-equipment-sample>small{color:var(--ifm-color-emphasis-700)}
+/* Member-first equipment entry */
+.pact-equipment-advanced{border:1px solid var(--ifm-color-emphasis-300);border-radius:8px;padding:.7rem;margin:.85rem 0}
+.pact-equipment-advanced summary,.pact-equipment-category-fold summary{display:flex;align-items:center;gap:.5rem;cursor:pointer;flex-wrap:wrap}
+.pact-equipment-advanced summary::before,.pact-equipment-category-fold summary::before{content:'▸';color:var(--ifm-color-emphasis-700)}
+.pact-equipment-advanced[open]>summary::before,.pact-equipment-category-fold[open]>summary::before{content:'▾'}
+.pact-equipment-advanced summary small,.pact-equipment-category-fold summary small{margin-left:auto;color:var(--ifm-color-emphasis-700)}
+.pact-equipment-advanced[open]>summary{margin-bottom:.75rem}
+.pact-equipment-category-fold{border:1px solid var(--ifm-color-emphasis-300);border-radius:8px;padding:.7rem;margin:.6rem 0}
+.pact-quick-suggestions{border-radius:7px;background:var(--ifm-color-emphasis-100);padding:.7rem;margin:.6rem 0}
+.pact-quick-suggestions>small{display:block;color:var(--ifm-color-emphasis-700);margin-top:.25rem}
+.pact-suggestion-chip{padding:.3rem .55rem;font:inherit;font-size:.8rem;cursor:pointer;border:1px solid var(--ifm-color-emphasis-400);border-radius:7px;background:var(--ifm-background-color);color:var(--ifm-font-color-base)}
+.pact-suggestion-chip[aria-pressed=true]{background:#2164a6;color:white;border-color:#2164a6}
+.pact-inventory-review{display:flex;gap:.65rem;align-items:center;flex-wrap:wrap;padding:.7rem 0;border-bottom:1px solid var(--ifm-color-emphasis-300)}
+.pact-inventory-review-info{flex:1 1 160px}.pact-inventory-review-info small,.pact-inventory-review-info strong{display:block}.pact-inventory-review-info small{color:var(--ifm-color-emphasis-700)}.pact-inventory-review-message{flex-basis:100%}
