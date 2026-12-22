@@ -496,7 +496,14 @@ export default function MemberRoster({newMemberFormTarget = null, ownMemberId = 
               <span style={{display:'inline-flex',alignItems:'center'}}><span>{m.id}</span>{role === 'admin' && <PortalAccountStatus status={portalAccountStatus(m.id)}/>}</span>
               {!archive && !isCurrentMember(m) && <MembershipStatusTag member={m}/>}
             </small></div></td>
-            <td style={cell}>{text(m.callSign) || '—'}</td>
+            <td style={{...cell,verticalAlign:'middle',textAlign:'center'}}>
+              {/* PACT stacked call signs */}
+              <div style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:'.15rem'}}>
+                {text(m.callSign) && <span title="Amateur call sign">{text(m.callSign)}</span>}
+                {text(m.gmrsCallSign) && <span title="GMRS call sign" style={{fontSize:'.85em',color:'var(--ifm-color-emphasis-700)'}}>{text(m.gmrsCallSign)}</span>}
+                {!text(m.callSign) && !text(m.gmrsCallSign) && <span>—</span>}
+              </div>
+            </td>
             
             
             

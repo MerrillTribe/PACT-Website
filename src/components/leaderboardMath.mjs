@@ -11,6 +11,16 @@ export function localDay(date = new Date()) {
 function dayShift(day,n) {const d=new Date(day+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
 function validDay(s) {return typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s;}
 function timestampDay(t) {try {const d=t?.toDate?.();return d && Number.isFinite(d.getTime())?localDay(d):null;}catch{return null;}}
+// Group existing published rows without exposing private roster identifiers.
+export function groupLeaderboardRows(rows) {
+  const groups = new Map();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const key = JSON.stringify([row.rank,row.score]);
+    if (!groups.has(key)) groups.set(key,{rank:row.rank,score:row.score,calls:[]});
+    groups.get(key).calls.push(row.label);
+  }
+  return [...groups.values()];
+}
 export function calculateLeaderboard({members,net,group,changes,training,awards=[], today=localDay()}) {
   const start=dayShift(today,-89), parts=today.split('-').map(Number), year=parts[0]-1, month=parts[1], day=Math.min(parts[2],new Date(Date.UTC(year,month,0)).getUTCDate());
   const annual=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
@@ -32,9 +42,21 @@ export function calculateLeaderboard({members,net,group,changes,training,awards=
   const boards={};
   for(const k of Object.keys(categories)){
     const sorted=[...rows.values()].filter(r=>currentIds.has(r.id)&&r[k]>0).sort((a,b)=>b[k]-a[k]||a.id.localeCompare(b.id));
-    sorted.forEach((r,i)=>{r.ranks[k]=i&&r[k]===sorted[i-1][k]?sorted[i-1].ranks[k]:i+1;});
+    // PACT dense leaderboard rankings
+    let privateRank=0, previousScore;
+    for(const r of sorted){
+      if(r[k]!==previousScore){privateRank++;previousScore=r[k];}
+      r.ranks[k]=privateRank;
+    }
+    // Rank the shared call-sign list separately, then keep five distinct scores.
     const opted=sorted.filter(r=>r.label);
-    boards[k]=opted.slice(0,5).map((r,i)=>({label:r.label,score:r[k],rank:opted.findIndex(x=>x[k]===r[k])+1}));
+    let sharedRank=0, previousSharedScore;
+    boards[k]=[];
+    for(const r of opted){
+      if(r[k]!==previousSharedScore){sharedRank++;previousSharedScore=r[k];}
+      if(sharedRank>5)break;
+      boards[k].push({label:r.label,score:r[k],rank:sharedRank});
+    }
   }
   // Only explicitly recorded award dates qualify; changedAt is an audit timestamp, not an award date.
   boards.recentAdvancements=recentAwardRecognitions({members,awards,today,annual,currentIds});

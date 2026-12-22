@@ -359,3 +359,8 @@
   line-height: 1.25;
   font-weight: 700;
 }
+
+/* Profile and sign-out actions */
+.headerActions { display:flex; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end; gap:.45rem; }
+.headerActions button[aria-current="page"] { background:#fff; color:#152d46; font-weight:700; }
+@media(max-width:540px){.headerIdentity{flex-wrap:wrap;gap:.65rem}.headerActions{justify-content:flex-start}}

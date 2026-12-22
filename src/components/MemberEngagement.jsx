@@ -2,7 +2,7 @@ import {districtName, districtNumber, DISTRICT_NAMES, NEIGHBORHOODS} from '../li
 import React, {useEffect, useMemo, useState} from 'react';
 import {collection, doc, query, where} from 'firebase/firestore';
 import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
-import {attendanceRecords, usableHistory, monthlyCounts, emptyCategoryTotals, historicalCategoryTotals} from './participationHistory.mjs';
+import {attendanceRecords, usableHistory, monthlyCounts, monthlyHeldCounts, emptyCategoryTotals, historicalCategoryTotals} from './participationHistory.mjs';
 import {db} from '../lib/pactFirebase';
 
 const monthLabel = key => new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(key+'-01T12:00:00Z'));
@@ -74,6 +74,7 @@ export function EngagementDetails({data}){
 const panel={border:'1px solid var(--ifm-color-emphasis-300)',borderRadius:12,padding:'1rem',margin:'1.5rem 0'};
 export default function MemberEngagement({members,historicalMembers=members,engagement}){
   const [historyMonths,setHistoryMonths]=useState(6);
+  const [monthlyView,setMonthlyView]=useState("chart");
   const {ready,error,byId,records,today,history}=engagement;
   if(!ready)return <section style={panel}><h2>Member Engagement</h2><p role={error?'alert':'status'}>{error?'Attendance data unavailable: '+error:'Loading verified attendance…'}</p></section>;
   const total=members.length, active=members.filter(m=>byId[m.id].total>0).length;
@@ -81,11 +82,11 @@ export default function MemberEngagement({members,historicalMembers=members,enga
   const percent=(n,d)=>d?Math.round(n/d*100):0;
   // Pie segments use exact category counts.
   const months=Array.from({length:historyMonths},(_,i)=>{const d=new Date(today.slice(0,7)+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+i-historyMonths+1);return d.toISOString().slice(0,7);});
-  const series=months.map(month=>({month,counts:monthlyCounts(records,history,historicalMembers,month)}));
+  const series=months.map(month=>({month,counts:monthlyCounts(records,history,historicalMembers,month),held:monthlyHeldCounts(records,history,historicalMembers,month)}));
   const max=Math.max(1,...series.flatMap(s=>s.counts));
   const districts=[1,2,3,4,5,'Unassigned'].map(d=>{const rows=members.filter(m=>{const v=districtNumber(m.district);return d==='Unassigned'?!v:v===d;});return {d,n:rows.length,a:rows.filter(m=>byId[m.id].total>0).length};});
   return <section style={panel} aria-label="Member engagement">
-    <h2>Member Engagement</h2><p>Last 90 days and lifetime history · Verified attendance only</p>
+    <h2>Member Engagement</h2>
     <div style={{display:'flex',flexWrap:'wrap',gap:'2rem',marginBottom:'1rem'}}>{[['Total members',total],['Participating members',active],['Participation rate',total?`${percent(active,total)}%`:'—']].map(([label,n])=><div key={label}><strong style={{fontSize:'1.5rem'}}>{n}</strong><div>{label}</div></div>)}</div>
     <div style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:'1.5rem'}}>
       <svg viewBox="0 0 340 252" width="340" height="252" role="img" aria-label="Engagement breakdown by category" style={{maxWidth:'100%',height:'auto',flexShrink:0}}>
@@ -124,12 +125,60 @@ export default function MemberEngagement({members,historicalMembers=members,enga
       </svg>
       <div style={{flex:'1 1 240px'}}>{statuses.map((s,i)=><div key={s} style={{display:'flex',alignItems:'center',gap:10,margin:'0.5rem 0'}}><span style={{background:statusColors[i],width:12,height:12,borderRadius:3}}/><span style={{flex:1}}>{s} <small>({['10+ recent activities','4–9 recent activities','1–3 recent activities','0 recent, prior participation','0 lifetime activities'][i]})</small></span><strong>{counts[i]}</strong></div>)}</div>
     </div>
-    <hr/><h3>Monthly Participation</h3><label style={{display:"block",marginBottom:12}}>Historical period <select value={historyMonths} onChange={e=>setHistoryMonths(Number(e.target.value))}>{[6,12,24].map(n=><option key={n} value={n}>Last {n} months</option>)}</select></label><p><small>Historical unique members per activity category, including former members; current month is partial.</small></p>
-    <div style={{display:'flex',flexWrap:'wrap',gap:'1rem'}}>{Object.values(categories).map((v,i)=><span key={v}><span style={{display:'inline-block',background:colors[i],width:10,height:10,marginRight:5}}/>{v}</span>)}</div>
+    <p style={{margin:".5rem 0 0"}}><small><em>Engagement is based on verified participation within the last 90 days.</em></small></p>
+    <hr/><h3>Monthly Participation</h3>
+    {/* PACT monthly participation view toggle */}
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:12,marginBottom:12}}>
+      <label style={{display:"block",margin:0}}>Historical period <select value={historyMonths} onChange={e=>setHistoryMonths(Number(e.target.value))}>{[6,12,24].map(n=><option key={n} value={n}>Last {n} months</option>)}</select></label>
+      <div role="group" aria-label="Monthly participation view" style={{display:'inline-flex',gap:3,padding:3,borderRadius:8,background:'var(--ifm-color-emphasis-100)',border:'1px solid var(--ifm-color-emphasis-200)'}}>
+        {['chart','table'].map(view=><button key={view} type="button" aria-pressed={monthlyView===view} onClick={()=>setMonthlyView(view)}
+          style={{fontFamily:'inherit',fontSize:'.85rem',lineHeight:1.35,padding:'.4rem .85rem',cursor:'pointer',borderRadius:5,
+            color:monthlyView===view?'var(--ifm-font-color-base)':'var(--ifm-color-emphasis-700)',
+            border:monthlyView===view?'1px solid var(--ifm-color-emphasis-300)':'1px solid transparent',
+            background:monthlyView===view?'var(--ifm-background-color)':'transparent',fontWeight:monthlyView===view?650:500}}>
+          {view==='chart'?'Chart':'Table'}
+        </button>)}
+      </div>
+    </div>
+    {monthlyView==="chart" ? <>
+      <div style={{display:'flex',flexWrap:'wrap',gap:'1rem'}}>{Object.values(categories).map((v,i)=><span key={v}><span style={{display:'inline-block',background:colors[i],width:10,height:10,marginRight:5}}/>{v}</span>)}</div>
     <div style={{overflowX:'auto'}}><div style={{display:'flex',gap:8,minWidth:Math.max(560,historyMonths*128),height:190,marginTop:12}}>{series.map(s=><div key={s.month} style={{flex:1,display:'flex',flexDirection:'column',minWidth:0}}><div style={{flex:1,display:'flex',alignItems:'end',justifyContent:'center',gap:3,paddingTop:22}}>{s.counts.map((n,i)=><div key={i} title={`${monthLabel(s.month)}: ${Object.values(categories)[i]} — ${n}`} style={{position:'relative',width:'22%',height:'100%',minWidth:20}}><div style={{position:'absolute',bottom:0,left:2,right:2,background:colors[i],height:`${n/max*100}%`,minHeight:3}}/><span data-monthly-value style={{position:'absolute',bottom:`calc(${n/max*100}% + 3px)`,left:0,right:0,textAlign:'center',fontSize:'0.72rem',fontWeight:600,lineHeight:'16px',fontVariantNumeric:'tabular-nums'}}>{n}</span></div>)}</div><small style={{textAlign:'center',whiteSpace:'nowrap',fontSize:'0.78rem'}}>{monthLabel(s.month)}</small></div>)}</div></div>
-    <details><summary>Monthly participation values</summary><div style={{overflowX:'auto'}}><table><thead><tr><th>Month</th>{Object.values(categories).map(v=><th key={v}>{v}</th>)}</tr></thead><tbody>{series.map(s=><tr key={s.month}><td>{monthLabel(s.month)}</td>{s.counts.map((n,i)=><td key={i}>{n}</td>)}</tr>)}</tbody></table></div></details>
-    <hr/><h3>Participation by District</h3><p><small>Members with at least one verified activity in the last 90 days.</small></p>
+    </> : <>
+      {/* PACT monthly held rows */}
+      <div style={{overflowX:'auto'}}>
+        <table aria-label="Monthly participation by category" style={{display:'table',width:'100%',minWidth:610,tableLayout:'fixed',marginBottom:0,fontVariantNumeric:'tabular-nums'}}>
+          <thead><tr>
+            <th scope="col" style={{width:'24%',textAlign:'left',padding:'.65rem'}}>Month</th>
+            <th scope="col" style={{width:'16%',textAlign:'left',padding:'.65rem'}}>Metric</th>
+            {['Nets','Events','Meetings','Exercises'].map((v,i)=>
+              <th key={v} scope="col" style={{textAlign:'center',padding:'.65rem .35rem'}}>
+                <span style={{display:'inline-block',width:9,height:9,background:colors[i],marginRight:5,verticalAlign:'middle'}}/>{v}
+              </th>)}
+          </tr></thead>
+          {series.map((s,j)=>{
+            const background=j%2?'var(--ifm-table-stripe-background)':'var(--ifm-table-background, transparent)';
+            const cell={textAlign:'center',padding:'.35rem .55rem'};
+            const muted={...cell,color:'var(--ifm-color-emphasis-700)',fontSize:'.85rem',fontWeight:500};
+            return <tbody key={s.month}>
+              <tr style={{background}}>
+                <th scope="rowgroup" rowSpan={2} style={{textAlign:'left',verticalAlign:'middle',padding:'.65rem',fontWeight:600}}>{monthLabel(s.month)}</th>
+                <th scope="row" style={{...cell,textAlign:'left',fontWeight:600}}>Members</th>
+                {s.counts.map((n,i)=><td key={i} style={{...cell,fontWeight:700}}>{n}</td>)}
+              </tr>
+              <tr style={{background}}>
+                <th scope="row" style={{...muted,textAlign:'left'}}># Held</th>
+                {s.counts.map((_,i)=><td key={i} style={muted}>{s.held===null?<span aria-label="Historical activity count unavailable">—</span>:s.held[i]}</td>)}
+              </tr>
+            </tbody>;
+          })}
+        </table>
+      </div>
+    </>}
+    <p style={{margin:".5rem 0 0"}}><small><em>Historical unique members per activity category, including former members; current month is partial.</em></small></p>
+    {monthlyView==="table"&&<p style={{margin:".25rem 0 0"}}><small><em># Held counts distinct activities with verified attendance records, not all scheduled activities.{series.some(s=>s.held===null)&&' — indicates historical activity counts are unavailable until statistics are republished.'}</em></small></p>}
+    <hr/><h3>Participation by District</h3>
     {districts.filter(x=>x.d!=='Unassigned'||x.n).map(x=><div key={x.d} style={{marginBottom:10}}><div style={{display:'flex',justifyContent:'space-between'}}><span>{x.d==='Unassigned'?x.d:districtName(x.d)}</span><strong>{x.a}/{x.n} · {x.n?`${percent(x.a,x.n)}%`:'—'}</strong></div><div style={{height:9,background:'var(--ifm-color-emphasis-200)',borderRadius:6}}><div style={{height:9,width:`${percent(x.a,x.n)}%`,background:'#3478b8',borderRadius:6}}/></div></div>)}
+    <p style={{margin:".5rem 0 0"}}><small><em>Members with at least one verified activity in the last 90 days.</em></small></p>
     
   </section>;
 }

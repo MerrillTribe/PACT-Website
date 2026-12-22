@@ -42,9 +42,21 @@ export function awardDateError(dates, today = certificationDay()) {
 }
 export function recentAwardRecognitions({members, awards, today, annual, currentIds}) {
   const roster = new Map(members.map(m=>[m.id,m]));
-  return [...latestAwardRecords(awards).values()].flatMap(a=>{
+  // PACT recognition: group by member identity and recorded award day before applying the five-row limit.
+  const byMemberDay = new Map();
+  for (const a of latestAwardRecords(awards).values()) {
     const m=roster.get(a.memberId), label=String(m?.callSign||'').trim().toUpperCase();
-    if (!label || !currentIds.has(a.memberId) || !validAwardDate(a.awardedOn,today) || a.awardedOn < annual) return [];
-    return [{label, previousLevel:a.previousLevel, newLevel:a.level, date:a.awardedOn}];
-  }).sort((a,b)=>b.date.localeCompare(a.date)||a.label.localeCompare(b.label)||b.newLevel-a.newLevel).slice(0,5);
+    if (!label || !currentIds.has(a.memberId) || !validAwardDate(a.awardedOn,today) || a.awardedOn < annual) continue;
+    const key = JSON.stringify([a.memberId,a.awardedOn]);
+    const existing = byMemberDay.get(key);
+    if (existing) {
+      existing.previousLevel = Math.min(existing.previousLevel,a.previousLevel);
+      existing.newLevel = Math.max(existing.newLevel,a.level);
+    } else {
+      byMemberDay.set(key,{label, previousLevel:a.previousLevel, newLevel:a.level, date:a.awardedOn});
+    }
+  }
+  return [...byMemberDay.values()]
+    .sort((a,b)=>b.date.localeCompare(a.date)||a.label.localeCompare(b.label)||b.newLevel-a.newLevel)
+    .slice(0,5);
 }

@@ -3,7 +3,7 @@ import {collection,doc,getDocsFromServer,runTransaction,serverTimestamp} from 'f
 import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import {db} from '../lib/pactFirebase';
 import MyAchievements, {earnedAchievements} from './MyAchievements';
-import {categories,calculateLeaderboard} from './leaderboardMath.mjs';
+import {categories,calculateLeaderboard,groupLeaderboardRows} from './leaderboardMath.mjs';
 import {buildHistory} from './participationHistory.mjs';
 import {CERTIFICATION_DATE_COLLECTION} from '../lib/certificationDates.mjs';
 const panel={border:'1px solid var(--ifm-color-emphasis-300)',borderRadius:12,padding:'1rem',margin:'1.5rem 0'};
@@ -15,7 +15,13 @@ function Board({rows,title,personal,category,callSign}) {
   const listed = Boolean(own && rows?.some(r=>String(r.label||'').trim().toUpperCase()===own));
   const rank = personal?.ranks?.[category];
   const score = personal?.[category];
-  return <div className="pact-lb-board"><h3>{title}</h3>{!rows?.length?<p className="pact-lb-empty">No eligible call-sign results yet.</p>:<><div className="pact-lb-labels"><span>Rank / Call sign</span><span>Score</span></div><ol className="pact-lb-list">{rows.map((r,i)=><li key={i} className="pact-lb-row"><span className={`pact-lb-rank pact-lb-rank--${r.rank}`} aria-label={`Rank ${r.rank}`}>{r.rank}</span><strong className="pact-lb-call">{r.label}</strong><strong className="pact-lb-score">{r.score}</strong></li>)}</ol></>}{personal && !listed && <div className="pact-lb-row pact-lb-self"><span className="pact-lb-rank">{Number.isInteger(rank)?rank:'—'}</span><div className="pact-lb-call"><strong>Your ranking</strong><small style={{display:'block'}}>Among current members{Number.isInteger(rank)?'':' · Not ranked'}</small></div><strong className="pact-lb-score">{Number.isFinite(score)?score:'—'}</strong></div>}</div>;
+  return <div className="pact-lb-board"><h3>{title}</h3>{!rows?.length?<p className="pact-lb-empty">No eligible call-sign results yet.</p>:<><div className="pact-lb-labels"><span>Rank / Call sign</span><span>Score</span></div><ol className="pact-lb-list">{groupLeaderboardRows(rows).map(r=><li key={`${r.rank}-${r.score}`} className="pact-lb-row">
+      <span className={`pact-lb-rank pact-lb-rank--${r.rank}`} aria-label={`Rank ${r.rank}`}>{r.rank}</span>
+      <div className="pact-lb-call" style={{display:'grid',gap:'.28rem'}}>
+        {r.calls.map((label,i)=><strong key={`${label}-${i}`}>{label}</strong>)}
+      </div>
+      <strong className="pact-lb-score">{r.score}</strong>
+    </li>)}</ol></>}{personal && !listed && <div className="pact-lb-row pact-lb-self"><span className="pact-lb-rank">{Number.isInteger(rank)?rank:'—'}</span><div className="pact-lb-call"><strong>Your ranking</strong><small style={{display:'block'}}>Among current members{Number.isInteger(rank)?'':' · Not ranked'}</small></div><strong className="pact-lb-score">{Number.isFinite(score)?score:'—'}</strong></div>}</div>;
 }
 const certificationNames=['Not Certified','Participant','Support','Independent','Leader'];
 function RecentAdvancements({rows}) {
@@ -37,7 +43,6 @@ function MyParticipation({state}) {
   const rows = [['Weekly Training Nets','net'], ['Events','event'], ['Interface Meetings','interface'], ['Training Exercises','exercise']];
   const cell = {padding:'0.55rem',whiteSpace:'normal'};
   const count = (obj,key) => Number.isFinite(obj?.[key]) ? obj[key] : '—';
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(p?.today || '') ? new Date(p.today+'T12:00:00Z').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}) : 'Not available';
   return <section style={panel}>
     <h2>My Participation</h2>
     {state.loading ? <p>Loading your participation…</p> : state.error ? <p role="alert">{state.error}</p> : !p ? <p>Your participation summary will be available after an administrator refreshes achievements.</p> : <>
@@ -49,7 +54,6 @@ function MyParticipation({state}) {
         {rows.map(([label,key])=><tr key={key}><td style={cell}>{label}</td><td style={{...cell,textAlign:'center'}}>{count(p,key)}</td><td style={{...cell,textAlign:'center'}}>{count(p.lifetime,key)}</td></tr>)}
         <tr><th scope="row" style={{...cell,textAlign:'left'}}>Total</th><td style={{...cell,textAlign:'center',fontWeight:700}}>{count(p,'total')}</td><td style={{...cell,textAlign:'center',fontWeight:700}}>{count(p.lifetime,'total')}</td></tr>
       </tbody></table>
-      <small>Recorded attendance as of {date}. Your private rank includes current members with positive participation scores.</small>
       {!p.lifetime && <p><small>Lifetime statistics require an administrator to refresh achievements.</small></p>}
     </>}
   </section>;
@@ -61,8 +65,10 @@ export default function PactLeaderboard({memberId,callSign}){
  if(!memberId)return null;
  const b=board.data?.version === 1000000000 && Array.isArray(board.data?.boards?.total) ? board.data : null, p=mine.data;
  const personal = !mine.loading && !mine.error && b && p && b.publishedAt?.toMillis?.() === p.publishedAt?.toMillis?.() && b.today === p.today ? p : null;
- return <><MyAchievements state={mine}/><MyParticipation state={personal ? mine : {...mine,data:p?{...p,ranks:{}}:p}}/><section style={panel}><h2>PACT Leaderboard</h2><p>Recognition for verified participation and certification advancement. Shared rankings display amateur call signs only.</p>
- {board.loading?<p>Loading rankings…</p>:board.error?<p role="alert">Leaderboard: {board.error}</p>:!b?<p>No published leaderboard yet. An administrator must refresh the rankings.</p>:<><p><small>Last refreshed: {b.publishedAt?.toDate ? b.publishedAt.toDate().toLocaleString('en-US', {dateStyle:'long',timeStyle:'short',timeZone:'America/Denver'}) + ' MT' : b.today || 'Not available'}. Shared ranks are among members with amateur call signs.</small></p><div className="pact-lb-grid"><Board title="Most Active Members — 90 days" rows={b.boards?.total} personal={personal} category="total" callSign={callSign}/><RecentAdvancements rows={b.boards?.recentAdvancements}/></div><hr/><label>Participation Rankings<select style={{display:'block',width:'100%',maxWidth:420}} value={category} onChange={e=>setCategory(e.target.value)}>{Object.entries(categories).filter(([k])=>k!=='levels').map(([k,label])=><option key={k} value={k}>{label}</option>)}</select></label><p><small>Last 90 days</small></p><Board title={categories[category]} rows={b.boards?.[category]} personal={personal} category={category} callSign={callSign}/></>}
+ return <><p style={{color:'var(--ifm-color-emphasis-700)',margin:'.25rem 0 1rem',fontSize:'.85rem'}}>
+   {b ? <>Statistics last updated: {b.publishedAt?.toDate ? b.publishedAt.toDate().toLocaleString('en-US', {dateStyle:'long',timeStyle:'short',timeZone:'America/Denver'}) + ' MT' : b.today || 'Not available'}. </> : null}
+ </p><MyAchievements state={mine}/><MyParticipation state={personal ? mine : {...mine,data:p?{...p,ranks:{}}:p}}/><section style={panel}><h2>PACT Leaderboard</h2><p>Recognition for verified participation and certification advancement.</p>
+ {board.loading?<p>Loading rankings…</p>:board.error?<p role="alert">Leaderboard: {board.error}</p>:!b?<p>No published leaderboard yet. An administrator must refresh the rankings.</p>:<><div className="pact-lb-grid"><Board title="Most Active Members — 90 days" rows={b.boards?.total} personal={personal} category="total" callSign={callSign}/><RecentAdvancements rows={b.boards?.recentAdvancements}/></div><hr/><label>Participation Rankings<select style={{display:'block',width:'100%',maxWidth:420}} value={category} onChange={e=>setCategory(e.target.value)}>{Object.entries(categories).filter(([k])=>k!=='levels').map(([k,label])=><option key={k} value={k}>{label}</option>)}</select></label><p><small>Last 90 days</small></p><Board title={categories[category]} rows={b.boards?.[category]} personal={personal} category={category} callSign={callSign}/></>}
 
  </section></>;
 }

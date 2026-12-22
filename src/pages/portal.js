@@ -36,6 +36,7 @@ import {LEVELS, OFFICIAL_URL} from '../lib/requirements';
 import styles from './portal.module.css';
 import './portalTraining.css';
 import MemberRoster from '../components/MemberRoster';
+import MemberProfile, {ProfileUpdateReview} from '../components/MemberProfile';
 import PactLeaderboard, {LeaderboardPublisher} from '../components/PactLeaderboard';
 import MembershipMap from '../components/MembershipMap';
 import AccountApprovals from '../components/AccountApprovals';
@@ -91,6 +92,7 @@ export default function Portal() {
   const role=effectiveMembershipRole(roleRecord,member);
 
   const [tab, setTab] = useState('training');
+  const previousDashboard = useRef('training');
 
 
   const welcomeVisible = !!welcomeSignInUid && !loading &&
@@ -154,6 +156,8 @@ export default function Portal() {
         setMemberId(null);
         setRoleRecord(null);
         setProfileAuthorized(false);
+        setTab('training');
+        previousDashboard.current='training';
 
         setDiagnostics([]);
         setMessage('');
@@ -661,11 +665,14 @@ export default function Portal() {
             </small>
           </div>
 
-          <button
-            onClick={() => signOut(auth)}
-          >
-            Sign Out
-          </button>
+          <div className={styles.headerActions}>
+            {memberId && profileAuthorized && member && canAccessPortal(member) && <button type="button"
+              aria-current={tab==='profile'?'page':undefined} onClick={()=>{
+                if(tab!=='profile')previousDashboard.current=tab;
+                setTab('profile');
+              }}>My Profile</button>}
+            <button type="button" onClick={() => signOut(auth)}>Sign Out</button>
+          </div>
           </div>
           {memberId && profileAuthorized && member && canAccessPortal(member) && (
             <>
@@ -785,6 +792,9 @@ export default function Portal() {
             {membershipStatus(member)==='leave' && <p className={styles.notice}>Membership on leave — excluded from current membership statistics and rankings.</p>}
 
 
+            {tab==='profile' && <MemberProfile key={user.uid+'-'+memberId} member={member} memberId={memberId} user={user}
+              onBack={()=>setTab(previousDashboard.current==='leadership'&&!['admin','leader'].includes(role)||previousDashboard.current==='net'&&!['admin','leader','netControl'].includes(role)?'training':previousDashboard.current)}
+              onCapabilities={()=>setTab('readiness')}/>}
             {/* TRAINING DASHBOARD */}
 
             {tab === 'training' && (
@@ -1604,6 +1614,7 @@ function Leadership({notify, role, ownMemberId}) {
   useEffect(() => {setReviewTarget(null);}, [role]);
   const [accountPending, setAccountPending] = useState(null);
   const [trainingPending, setTrainingPending] = useState(null);
+  const [profilePending, setProfilePending] = useState(null);
   const [approvals, setApprovals] = useState([]);
   const [approvalsReady, setApprovalsReady] = useState(false);
   const [approvalsError, setApprovalsError] = useState('');
@@ -1668,6 +1679,7 @@ function Leadership({notify, role, ownMemberId}) {
               {label: 'Account Claim Requests', count: accountPending, target: 'pact-account-queue'},
               {label: 'Training Verifications', count: trainingPending, target: 'pact-training-queue'},
               {label: 'Attendance Requests', count: approvalsError ? 'error' : approvalsReady ? approvals.length : null, target: 'pact-attendance-queue'},
+              {label: 'Profile Update Requests', count: profilePending, target: 'pact-profile-queue'},
             ].map(({label, count, target}) => (
               <button type="button" key={target} className={`pact-pending-action${typeof count === 'number' && count > 0 ? ' pact-pending-action--attention' : ''}`}
                 aria-haspopup="dialog" onClick={event => {
@@ -1693,6 +1705,11 @@ function Leadership({notify, role, ownMemberId}) {
       {/* Equipment and course verification queue */}
       <PendingReviewPanel id="pact-training-queue" title="Training Verifications" active={canReviewRequests && reviewTarget === 'pact-training-queue'} onClose={closeReview}>
         <TrainingReview role={role} onPendingCount={canReviewRequests ? setTrainingPending : undefined} />
+      </PendingReviewPanel>
+
+      {/* Profile update requests */}
+      <PendingReviewPanel id="pact-profile-queue" title="Profile Update Requests" active={canReviewRequests && reviewTarget === 'pact-profile-queue'} onClose={closeReview}>
+        <ProfileUpdateReview role={role} onPendingCount={canReviewRequests ? setProfilePending : undefined}/>
       </PendingReviewPanel>
 
       {/* Attendance verification */}

@@ -1,0 +1,28 @@
+.pact-profile-panel,.pact-profile-review-card{border:1px solid var(--ifm-color-emphasis-300);border-radius:12px;padding:1.15rem;margin:1rem 0;background:var(--ifm-card-background-color)}
+.pact-profile-heading{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.75rem}
+.pact-profile-heading h1,.pact-profile-heading h2{margin:0}
+.pact-profile-heading h1{font-size:2rem}
+.pact-profile-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:1rem;margin:0}
+.pact-profile-fields dt{color:var(--ifm-color-emphasis-700);font-size:.85rem;font-weight:500}
+.pact-profile-fields dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.pact-profile-actions{display:flex;gap:.65rem;align-items:center;flex-wrap:wrap;margin-top:1rem}
+.pact-profile-form{margin-top:1.2rem;border-top:1px solid var(--ifm-color-emphasis-300);padding-top:1.2rem}
+.pact-profile-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem;border:0;padding:0;margin:0;min-width:0}
+.pact-profile-form-grid label,.pact-profile-feedback{display:flex;flex-direction:column;gap:.3rem;font-weight:600}
+.pact-profile-form-grid input,.pact-profile-form-grid select,.pact-profile-feedback textarea{width:100%;min-width:0;padding:.6rem;border:1px solid var(--ifm-color-emphasis-400);border-radius:6px;background:var(--ifm-background-color);color:var(--ifm-font-color-base);font:inherit;font-weight:400}
+.pact-profile-status{display:inline-block;border-radius:6px;font-weight:650;padding:.2rem .55rem;font-size:.82rem;color:#17212b;background:#dce3ed;white-space:nowrap}
+.pact-profile-status--pending,.pact-profile-status--partiallyApproved{background:#f6e4ae;color:#62480d}
+.pact-profile-status--approved{background:#d1e9d4;color:#245b30}
+.pact-profile-status--rejected{background:#f5d2d2;color:#872a2a}
+.pact-profile-chips{display:flex;gap:.45rem;flex-wrap:wrap;margin:.65rem 0 1rem}
+.pact-profile-chips span{background:var(--ifm-color-emphasis-100);border:1px solid var(--ifm-color-emphasis-200);border-radius:6px;padding:.2rem .55rem;font-size:.85rem}
+.pact-profile-history{border:1px solid var(--ifm-color-emphasis-300);border-radius:8px;padding:.65rem;margin:.65rem 0}
+.pact-profile-history summary{cursor:pointer;display:flex;gap:.6rem;align-items:center;justify-content:space-between;flex-wrap:wrap;font-weight:600}
+.pact-profile-history summary::before{content:'▸';flex:none}.pact-profile-history[open] summary::before{content:'▾'}
+.pact-profile-history summary>span:first-child{flex:1}
+.pact-profile-table-scroll{overflow-x:auto;margin-top:.65rem}
+.pact-profile-table{display:table;width:100%;min-width:430px;font-size:.9rem;margin-bottom:.5rem;table-layout:auto}
+.pact-profile-table th,.pact-profile-table td{padding:.45rem .55rem;vertical-align:middle;overflow-wrap:anywhere;text-align:left}
+.pact-profile-review-card fieldset{border:0;padding:0;margin:0;min-width:0}
+.pact-profile-feedback{margin-top:.75rem}
+@media(max-width:600px){.pact-profile-form-grid{grid-template-columns:1fr}.pact-profile-panel,.pact-profile-review-card{padding:.8rem}}

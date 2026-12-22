@@ -310,7 +310,8 @@
 
 /* PACT admin pending actions */
 .pact-pending-actions h2 { font-size: 1.2rem; margin: 0 0 .8rem; }
-.pact-pending-actions-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; }
+.pact-pending-actions-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .75rem; }
+@media (min-width:651px) and (max-width:1000px) { .pact-pending-actions-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 .pact-pending-action { font: inherit; color: var(--ifm-font-color-base); text-align: left; background: var(--ifm-background-surface-color); border: 1px solid var(--ifm-color-emphasis-300); border-radius: 9px; padding: .8rem 1rem; display: flex; flex-direction: column; gap: .2rem; cursor: pointer; min-width: 0; }
 .pact-pending-action:hover { border-color: var(--ifm-color-primary); background: var(--ifm-color-emphasis-100); }
 .pact-pending-action:focus-visible { outline: 2px solid var(--ifm-color-primary); outline-offset: 3px; }

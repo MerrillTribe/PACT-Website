@@ -46,7 +46,8 @@ export function LeadershipTabBadge() {
   const account = useQueueCount('accountClaims');
   const training = useQueueCount('trainingClaims');
   const attendance = useQueueCount('participationClaims');
-  const counts = [account, training, attendance];
+  const profile = useQueueCount('profileUpdateRequests');
+  const counts = [account, training, attendance, profile];
   const total = counts.reduce((sum, value) => sum + (typeof value === 'number' ? value : 0), 0);
   const complete = counts.every(value => typeof value === 'number');
   if (!total && !counts.includes('error')) return null;
