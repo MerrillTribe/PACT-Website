@@ -1,0 +1,31 @@
+.pact-resources-panel{border:1px solid var(--ifm-color-emphasis-300);border-radius:12px;padding:1.2rem;background:var(--ifm-card-background-color);min-width:0;box-sizing:border-box}
+.pact-resources-heading{display:flex;align-items:center;gap:.8rem;margin-bottom:1rem}
+.pact-resources-heading h2{margin:0 0 .2rem;font-size:1.25rem}
+.pact-resources-heading p{margin:0;color:var(--ifm-color-emphasis-700);font-size:.88rem}
+.pact-resources-icon{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:9px;background:var(--ifm-color-emphasis-200);font-size:1.25rem}
+.pact-resources-status{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem .85rem;padding:.65rem 0;font-size:.88rem}
+.pact-resource-status-tag{border-radius:999px;padding:.2rem .65rem;font-weight:650;background:var(--ifm-color-emphasis-200)}
+.pact-resource-status-tag.current{background:#d9f5e3;color:#146337}
+.pact-resources-actions{display:flex;gap:.6rem;flex-wrap:wrap;margin:.75rem 0}
+.pact-resources-actions button{padding:.65rem 1rem;font:inherit;font-weight:650;border:1px solid var(--ifm-color-emphasis-400);border-radius:7px;cursor:pointer;background:var(--ifm-background-color);color:var(--ifm-font-color-base)}
+.pact-resources-actions button:first-child{background:#22547d;color:white;border-color:#22547d}
+.pact-resources-actions button.danger{color:var(--ifm-color-danger-contrast-foreground);border-color:var(--ifm-color-danger)}
+.pact-resources-actions button:disabled{opacity:.55;cursor:not-allowed}
+.pact-resources-actions button:focus-visible{outline:2px solid var(--ifm-color-primary);outline-offset:2px}
+.pact-resources-note{font-size:.86rem;color:var(--ifm-color-emphasis-700);margin:.8rem 0 0;line-height:1.5}
+.pact-resources-admin{border-top:1px solid var(--ifm-color-emphasis-300);padding-top:1rem;margin-top:1.3rem}
+.pact-resources-admin h3{font-size:1.05rem;margin:0 0 .5rem}
+.pact-resources-admin p{font-size:.9rem;margin:0 0 .5rem}
+.pact-auth-card-scroll{overflow-x:auto;padding:.25rem 0;margin:1rem 0}
+.pact-auth-card{background:#fff;color:#172b43;border:1px solid #172b43;border-radius:10px;overflow:hidden;width:100%;max-width:630px;min-width:350px;box-sizing:border-box;font-variant-numeric:tabular-nums}
+.pact-auth-card-head{display:flex;flex-direction:column;gap:.1rem;padding:.75rem 1rem;background:#172b43;color:white}
+.pact-auth-card-head small{font-size:.65rem;letter-spacing:.04em}
+.pact-auth-card-head strong{font-size:clamp(1rem,2.5vw,1.2rem);color:#fff}
+.pact-auth-card-head span{font-size:.76rem}
+.pact-auth-classification{padding:.25rem;text-align:center;background:#a12630;color:white;font-weight:700;font-size:.72rem}
+.pact-auth-card table{display:table;width:calc(100% - 1rem);table-layout:fixed;border-collapse:collapse;margin:.5rem;overflow:visible;font-size:clamp(.62rem,1.6vw,.9rem);color:#172b43}
+.pact-auth-card th,.pact-auth-card td{border:1px solid #b9c2cb;padding:.3rem 0;text-align:center;white-space:nowrap;color:#172b43;background:#fff}
+.pact-auth-card th{background:#e7edf2;font-weight:700}
+.pact-auth-card th:first-child{width:7%}
+.pact-auth-card footer{padding:0 .5rem .65rem;text-align:center;font-size:.68rem;color:#42556a}
+@media(max-width:480px){.pact-resources-panel{padding:.8rem}.pact-resources-actions button{flex:1 1 auto}.pact-resources-heading{align-items:flex-start}.pact-auth-card-head{padding:.6rem}.pact-auth-card th,.pact-auth-card td{padding:.25rem 0}}

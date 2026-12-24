@@ -3,6 +3,7 @@ import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import PermissionsAdministration from '../components/PermissionsAdministration';
 import PersonalReadiness from '../components/PersonalReadiness';
 import MemberCapabilities from '../components/MemberCapabilities';
+import ResourcesDashboard, {useResourcePrintConfirmation, ResourcesPrintBadge, AuthenticationCardAdministration} from '../components/ResourcesDashboard';
 
 import React, {useEffect, useRef, useState} from 'react';
 import Layout from '@theme/Layout';
@@ -90,6 +91,7 @@ export default function Portal() {
   const [roleRecord, setRoleRecord] = useState(null);
   const [profileAuthorized,setProfileAuthorized]=useState(false);
   const role=effectiveMembershipRole(roleRecord,member);
+  const printConfirmation = useResourcePrintConfirmation(user?.uid, memberId, Boolean(user?.emailVerified && memberId && profileAuthorized && member && canAccessPortal(member)));
 
   const [tab, setTab] = useState('training');
   const previousDashboard = useRef('training');
@@ -705,6 +707,11 @@ export default function Portal() {
                 <ReadinessTabBadge key={`readiness-${user.uid}-${memberId}`} memberId={memberId}/>
               </button>
 
+              <button aria-current={tab === 'resources' ? 'page' : undefined} onClick={() => setTab('resources')}>
+                Resources
+                <ResourcesPrintBadge confirmation={printConfirmation}/>
+              </button>
+
               {['admin', 'leader'].includes(role) && (
                 <button
                   aria-current={
@@ -815,6 +822,13 @@ export default function Portal() {
                 <h1 className={styles.dashboardTitle}>Readiness Dashboard</h1>
                 <PersonalReadiness key={memberId} memberId={memberId} member={member} />
                 <MemberCapabilities key={'capabilities-'+memberId} memberId={memberId} />
+              </>
+            )}
+
+            {tab === 'resources' && (
+              <>
+                <h1 className={styles.dashboardTitle}>Resources Dashboard</h1>
+                <ResourcesDashboard key={user.uid + '-' + memberId} uid={user.uid} printConfirmation={printConfirmation} />
               </>
             )}
 
@@ -1696,6 +1710,9 @@ function Leadership({notify, role, ownMemberId}) {
       )}
 
       <LeaderboardPublisher role={role} />
+
+      {role === 'admin' && <AuthenticationCardAdministration key={auth?.currentUser?.uid} uid={auth?.currentUser?.uid} role={role} />}
+
 
       {/* Account claim requests */}
       <PendingReviewPanel id="pact-account-queue" title="Account Claim Requests" active={canReviewRequests && reviewTarget === 'pact-account-queue'} onClose={closeReview}>

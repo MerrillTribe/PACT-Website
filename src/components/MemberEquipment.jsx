@@ -141,7 +141,7 @@ export function CapabilityEquipmentLinks({rows,id,ready}){
  const links=linkedEquipment(rows,id);
  return links.length?<small className="pact-equipment-linked">Equipment: {links.map(r=>equipmentName(r)+(r.available?'':' (not available)')).join(', ')}</small>:null;
 }
-export function TeamEquipmentInventory({members,capabilityState,options}){
+export function TeamEquipmentInventory({members,capabilityState,options,embedded=false}){
  const state=useEquipment(null,true);
  const reviews=useInventoryReviews();
  const [search,setSearch]=useState(''),[category,setCategory]=useState('all'),[district,setDistrict]=useState('all'),[cap,setCap]=useState('all'),[available,setAvailable]=useState('all');
@@ -156,7 +156,7 @@ export function TeamEquipmentInventory({members,capabilityState,options}){
   return (!search.trim()||hay.includes(search.trim().toLowerCase()))&&(category==='all'||category===r.category)&&(district==='all'||(district==='unassigned'?!DISTRICT_NAMES.includes(d):district===d))&&(cap==='all'||r.capabilities?.includes(cap))&&(available==='all'||r.available===(available==='available'));
  });
  const quantities=rows.reduce((a,r)=>({total:a.total+r.quantity,available:a.available+(r.available?r.quantity:0)}),{total:0,available:0});
- return <section className="pact-equipment-panel" aria-label="Team equipment inventory"><h2>Team Equipment Inventory</h2>
+ const content=<>
   {state.error?<p role="alert">Unable to load equipment: {state.error}</p>:!state.ready?<p>Loading equipment…</p>:<>
     <div className="pact-equipment-totals"><div><strong>{new Set(rows.map(r=>r.memberId)).size}</strong><small>Members reporting equipment</small></div><div><strong>{quantities.total}</strong><small>Equipment items</small></div><div><strong>{quantities.available}</strong><small>Available for deployment</small></div></div>
     <div className="pact-equipment-fields pact-equipment-filters">
@@ -167,11 +167,18 @@ export function TeamEquipmentInventory({members,capabilityState,options}){
      <label>Availability<select value={available} onChange={e=>setAvailable(e.target.value)}><option value="all">All equipment</option><option value="available">Available for deployment</option><option value="unavailable">Not available</option></select></label>
     </div>
     <p><small>{visible.length} matching equipment records · {visible.reduce((sum,r)=>sum+r.quantity,0)} items</small></p>
-    {!visible.length?<p>No matching equipment records.</p>:<div className="pact-equipment-table-scroll"><table className="pact-equipment-table"><thead><tr>{['Member','District','Equipment','Qty','Capabilities','Availability','Last confirmed'].map(t=><th key={t} scope="col">{t}</th>)}</tr></thead><tbody>{visible.map(r=><tr key={r.id}>
+    {!visible.length?<p>No matching equipment records.</p>:<div className="pact-equipment-table-scroll"><table className="pact-equipment-table pact-member-inventory-table"><colgroup>{[12,11,23,6,23,12,13].map((width,i)=><col key={i} style={{width:width+'%'}}/>)}</colgroup><thead><tr>{['Member','District','Equipment','Qty','Capabilities','Availability','Last confirmed'].map(t=><th key={t} scope="col">{t}</th>)}</tr></thead><tbody>{visible.map(r=><tr key={r.id}>
      <td><strong>{r.member.name||[r.member.firstName,r.member.lastName].filter(Boolean).join(' ')||r.memberId}</strong><small>{r.member.callSign||r.member.gmrsCallSign||r.memberId}</small></td><td>{districtName(r.member.district)||'Unassigned'}</td>
      <td><strong>{equipmentName(r)}</strong><small>{r.type}</small>{r.specifications&&<small>{r.specifications}</small>}{r.notes&&<small>{r.notes}</small>}</td><td>{r.quantity}</td>
      <td><LinkedLabels ids={r.capabilities} options={options} confirmed={capabilityState.ready?(capabilityState.byId[r.memberId]?.capabilities||[]):undefined}/></td><td><Availability value={r.available}/></td><td>{reviews.ready?reviewLabel(reviews.byId[r.memberId]?.reviewedAt):'—'}</td></tr>)}</tbody></table></div>}
    </>}
    {reviews.error&&<p role="alert">Inventory confirmation dates unavailable.</p>}<p className="pact-equipment-note"><small><em>Current members only. Availability and capability associations are self-reported; confirm with the member before deployment.</em></small></p>
- </section>;
+ </>;
+ if(embedded)return <section className="pact-team-inventory-content" aria-label="Member equipment">{content}</section>;
+ return <details className="pact-equipment-panel pact-member-inventory" aria-label="Member equipment inventory">
+  <summary className="pact-member-inventory-summary"><h2>Member Equipment Inventory</h2><span className="pact-member-inventory-chevron" aria-hidden="true"/></summary>
+  <div className="pact-member-inventory-body">
+    {content}
+  </div>
+ </details>;
 }

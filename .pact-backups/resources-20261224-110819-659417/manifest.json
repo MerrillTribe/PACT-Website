@@ -1,0 +1,8 @@
+{
+  "backups": {
+    "src/pages/portal.js": ".pact-backups/resources-20261224-110819-659417/0-portal.js",
+    "src/components/ResourcesDashboard.jsx": ".pact-backups/resources-20261224-110819-659417/1-ResourcesDashboard.jsx",
+    "src/components/ResourcesDashboard.css": ".pact-backups/resources-20261224-110819-659417/2-ResourcesDashboard.css"
+  },
+  "newFiles": []
+}

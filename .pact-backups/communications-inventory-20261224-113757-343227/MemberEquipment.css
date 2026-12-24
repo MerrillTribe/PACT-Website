@@ -1,0 +1,200 @@
+.pact-equipment-panel{border:1px solid var(--ifm-color-emphasis-300);border-radius:12px;padding:1rem;margin:1.5rem 0}
+.pact-equipment-header{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap}.pact-equipment-header h2{margin:0}
+.pact-equipment-totals{display:flex;gap:1.75rem;flex-wrap:wrap;margin:1rem 0}.pact-equipment-totals strong{display:block;font-size:1.5rem}.pact-equipment-totals small{display:block;color:var(--ifm-color-emphasis-700)}
+.pact-equipment-form,.pact-equipment-category{margin:1rem 0;border-top:1px solid var(--ifm-color-emphasis-300);padding-top:1rem}
+.pact-equipment-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;padding:0;border:0;min-width:0;margin:0 0 1rem}
+.pact-equipment-fields label{display:flex;flex-direction:column;gap:.3rem;font-weight:600}.pact-equipment-fields input:not([type=checkbox]),.pact-equipment-fields textarea,.pact-equipment-fields select{padding:.55rem;border:1px solid var(--ifm-color-emphasis-300);border-radius:6px;background:var(--ifm-background-color);color:var(--ifm-font-color-base);font:inherit;font-weight:400;width:100%;min-width:0}
+.pact-equipment-wide{grid-column:1/-1}.pact-equipment-fields .pact-equipment-check,.pact-equipment-check{display:flex;flex-direction:row;align-items:center;gap:.5rem;font-weight:400}.pact-equipment-check input{flex:none}
+.pact-equipment-link-fields{border:0;padding:0;margin:1rem 0;min-width:0}.pact-equipment-link-fields legend{font-weight:650}.pact-equipment-link-fields details{border:1px solid var(--ifm-color-emphasis-300);border-radius:8px;padding:.6rem;margin:.4rem 0}.pact-equipment-link-fields summary{cursor:pointer;font-weight:600}
+.pact-equipment-cap-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:.45rem;margin-top:.65rem}
+.pact-equipment-row{border:1px solid var(--ifm-color-emphasis-300);border-radius:9px;padding:.75rem;margin:.5rem 0;overflow-wrap:anywhere}.pact-equipment-row p{margin:.5rem 0}.pact-equipment-row .pact-equipment-header small,.pact-equipment-table td small{display:block}
+.pact-equipment-muted,.pact-equipment-linked{color:var(--ifm-color-emphasis-700);font-size:.82rem}.pact-equipment-linked{display:block;margin-top:2px;overflow-wrap:anywhere}
+.pact-equipment-availability{background:var(--ifm-color-emphasis-200);color:var(--ifm-font-color-base);padding:.2rem .5rem;border-radius:5px;font-size:.8rem;font-weight:650;white-space:nowrap}.pact-equipment-available{background:#d6ead8;color:#245b30}
+.pact-equipment-chips{display:flex;gap:.3rem;flex-wrap:wrap;margin:.35rem 0}.pact-equipment-chips>span{font-size:.78rem;padding:.15rem .4rem;border:1px solid var(--ifm-color-emphasis-300);border-radius:6px;background:var(--ifm-color-emphasis-100)}
+.pact-equipment-actions{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-top:.75rem}.pact-equipment-note{margin:.75rem 0 0;color:var(--ifm-color-emphasis-700)}
+.pact-equipment-table-scroll{overflow-x:auto}.pact-equipment-table{display:table;width:100%;min-width:760px;margin:0;font-size:.88rem}.pact-equipment-table th,.pact-equipment-table td{padding:.5rem;vertical-align:middle;overflow-wrap:anywhere}
+@media(max-width:600px){.pact-equipment-fields{grid-template-columns:1fr}.pact-equipment-totals{gap:1rem}}
+
+/* Combined member equipment and systems workspace */
+.pact-equipment-workspace-header{padding-bottom:.8rem;border-bottom:1px solid var(--ifm-color-emphasis-300)}
+.pact-equipment-view-toggle{display:inline-flex;gap:3px;padding:3px;border:1px solid var(--ifm-color-emphasis-200);border-radius:8px;background:var(--ifm-color-emphasis-100)}
+.pact-equipment-view-toggle button{font:inherit;font-size:.85rem;font-weight:500;line-height:1.35;padding:.4rem .85rem;cursor:pointer;border-radius:5px;border:1px solid transparent;background:transparent;color:var(--ifm-color-emphasis-700)}
+.pact-equipment-view-toggle button[aria-pressed=true]{border-color:var(--ifm-color-emphasis-300);background:var(--ifm-background-color);color:var(--ifm-font-color-base);font-weight:650}
+.pact-equipment-embedded{padding-top:.75rem}
+.pact-equipment-embedded-actions{justify-content:flex-end}
+.pact-equipment-panel>[hidden]{display:none!important}
+.pact-equipment-sample{border:1px dashed var(--ifm-color-emphasis-400);border-radius:9px;background:var(--ifm-color-emphasis-100);padding:.85rem;margin:.8rem 0}
+.pact-equipment-sample-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.5rem}
+.pact-equipment-sample-heading span{font-size:.75rem;color:var(--ifm-color-emphasis-700);font-weight:600}
+.pact-equipment-sample-list{margin-bottom:.75rem}
+.pact-equipment-sample>small{color:var(--ifm-color-emphasis-700)}
+/* Member-first equipment entry */
+.pact-equipment-advanced{border:1px solid var(--ifm-color-emphasis-300);border-radius:8px;padding:.7rem;margin:.85rem 0}
+.pact-equipment-advanced summary,.pact-equipment-category-fold summary{display:flex;align-items:center;gap:.5rem;cursor:pointer;flex-wrap:wrap}
+.pact-equipment-advanced summary::before,.pact-equipment-category-fold summary::before{content:'▸';color:var(--ifm-color-emphasis-700)}
+.pact-equipment-advanced[open]>summary::before,.pact-equipment-category-fold[open]>summary::before{content:'▾'}
+.pact-equipment-advanced summary small,.pact-equipment-category-fold summary small{margin-left:auto;color:var(--ifm-color-emphasis-700)}
+.pact-equipment-advanced[open]>summary{margin-bottom:.75rem}
+.pact-equipment-category-fold{border:1px solid var(--ifm-color-emphasis-300);border-radius:8px;padding:.7rem;margin:.6rem 0}
+.pact-quick-suggestions{border-radius:7px;background:var(--ifm-color-emphasis-100);padding:.7rem;margin:.6rem 0}
+.pact-quick-suggestions>small{display:block;color:var(--ifm-color-emphasis-700);margin-top:.25rem}
+.pact-suggestion-chip{padding:.3rem .55rem;font:inherit;font-size:.8rem;cursor:pointer;border:1px solid var(--ifm-color-emphasis-400);border-radius:7px;background:var(--ifm-background-color);color:var(--ifm-font-color-base)}
+.pact-suggestion-chip[aria-pressed=true]{background:#2164a6;color:white;border-color:#2164a6}
+.pact-inventory-review{display:flex;gap:.65rem;align-items:center;flex-wrap:wrap;padding:.7rem 0;border-bottom:1px solid var(--ifm-color-emphasis-300)}
+.pact-inventory-review-info{flex:1 1 160px}.pact-inventory-review-info small,.pact-inventory-review-info strong{display:block}.pact-inventory-review-info small{color:var(--ifm-color-emphasis-700)}.pact-inventory-review-message{flex-basis:100%}
+
+/* Compact member equipment and systems workspace. */
+.pact-equipment-panel .pact-inventory-review{padding:.45rem 0;gap:.45rem}
+.pact-equipment-panel .pact-inventory-review-info{flex:1 1 150px}
+.pact-equipment-embedded{padding-top:.35rem}
+.pact-member-compact-toolbar{display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap;margin:.55rem 0 .75rem}
+.pact-member-compact-totals{margin:0;gap:1.3rem;flex:1 1 auto}
+.pact-member-compact-totals strong{font-size:1.35rem;line-height:1.3}
+.pact-member-compact-totals small{font-size:.8rem;line-height:1.25}
+.pact-member-toolbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:.5rem;flex-wrap:wrap}
+.pact-member-category-icon{display:inline-flex;align-items:center;justify-content:center;width:1.4rem;height:1.4rem;flex:none;color:var(--ifm-color-primary)}
+.pact-equipment-category-fold>summary::before,.pact-equipment-category-fold[open]>summary::before{content:none}
+.pact-equipment-category-fold>summary::after,.pact-member-chevron{content:'';display:inline-block;width:.5rem;height:.5rem;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 .25rem .2rem .35rem;flex:none;color:var(--ifm-color-emphasis-700)}
+.pact-equipment-category-fold[open]>summary::after,.pact-member-chevron-open{transform:rotate(225deg);margin-bottom:-.2rem}
+.pact-equipment-category-fold{padding:.55rem .7rem;margin:.45rem 0}
+@media(max-width:650px){
+ .pact-member-compact-toolbar{align-items:flex-start}
+ .pact-member-toolbar-actions{justify-content:flex-start}
+ .pact-member-compact-totals{gap:.9rem}
+}
+
+/* Equipment, systems and capabilities in one member workspace. */
+.pact-communications-tabs{flex:0 1 auto;max-width:100%}
+.pact-capability-workspace{padding:.45rem 0 0;min-width:0}
+.pact-capability-toolbar{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin:.45rem 0 .7rem}
+.pact-capability-toolbar .pact-member-compact-totals{flex:1 1 320px}
+.pact-capability-review{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.pact-capability-review>div small,.pact-capability-review>div strong{display:block;line-height:1.35}
+.pact-capability-review>div small{font-size:.76rem;color:var(--ifm-color-emphasis-700)}
+.pact-capability-review>div strong{font-size:.85rem}
+.pact-capability-tools{display:flex;align-items:flex-start;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.pact-capability-tools p{flex:1 1 230px;margin:0;color:var(--ifm-color-emphasis-700)}
+.pact-capability-filter{display:flex;width:max-content;max-width:100%;flex-wrap:wrap;margin:.6rem 0}
+.pact-capability-filter button:disabled{opacity:.55;cursor:not-allowed}
+.pact-capability-group{border:1px solid var(--ifm-color-emphasis-300);border-radius:8px;margin:.45rem 0;padding:.5rem .7rem;min-width:0}
+.pact-capability-group>summary{display:flex;align-items:center;gap:.55rem;cursor:pointer;flex-wrap:wrap;list-style:none}
+.pact-capability-group>summary::-webkit-details-marker{display:none}
+.pact-capability-group>summary>strong{flex:1 1 180px;min-width:0}
+.pact-capability-group>summary>small{font-size:.78rem;color:var(--ifm-color-emphasis-700)}
+.pact-capability-chevron{width:.5rem;height:.5rem;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 .15rem .2rem .2rem;color:var(--ifm-color-emphasis-700)}
+.pact-capability-group[open]>summary .pact-capability-chevron{transform:rotate(225deg);margin-bottom:-.2rem}
+.pact-capability-item{border-top:1px solid var(--ifm-color-emphasis-200);padding:.6rem 0;margin-top:.25rem;overflow-wrap:anywhere}
+.pact-capability-item:last-child{padding-bottom:.2rem}
+.pact-capability-item-heading{display:flex;align-items:center;justify-content:space-between;gap:.55rem;flex-wrap:wrap}
+.pact-capability-item-heading>label{flex:1 1 170px;min-width:0;align-items:flex-start}
+.pact-capability-item-heading>label input{margin-top:.25rem}
+.pact-capability-item-heading>label span>small{display:block;color:var(--ifm-color-emphasis-700);font-size:.78rem}
+.pact-capability-item-heading>label input:disabled{cursor:not-allowed}
+.pact-capability-linked-chips{display:flex;gap:.3rem;flex-wrap:wrap;margin:.35rem 0 0 1.35rem}
+.pact-capability-equipment-chip{display:inline-flex;align-items:center;gap:.3rem;flex-wrap:wrap;min-width:0;max-width:100%;border:1px solid var(--ifm-color-emphasis-300);padding:.2rem .4rem;border-radius:6px;background:var(--ifm-color-emphasis-100);font-size:.78rem}
+.pact-capability-equipment-chip small{color:var(--ifm-color-emphasis-700);font-size:.72rem}
+.pact-capability-dot{display:inline-block;flex:none;width:7px;height:7px;border-radius:50%;background:var(--ifm-color-emphasis-600)}
+.pact-capability-dot-available{background:#16a34a}
+.pact-capability-system-links,.pact-capability-missing{display:block;margin:.3rem 0 0 1.35rem;color:var(--ifm-color-emphasis-700);font-size:.78rem}
+.pact-capability-missing{font-weight:600}
+.pact-capability-link-manager{margin:.5rem 0 .2rem 1.35rem;padding:.55rem;border:1px solid var(--ifm-color-emphasis-300);border-radius:7px;min-width:0}
+.pact-capability-linked-row{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap;padding:.4rem 0;border-bottom:1px solid var(--ifm-color-emphasis-200)}
+.pact-capability-linked-row>span:first-child{flex:1 1 140px;min-width:0;font-size:.85rem;font-weight:600}
+.pact-capability-linked-row>span:first-child small{display:block;font-size:.75rem;color:var(--ifm-color-emphasis-700);font-weight:400}
+.pact-capability-link-controls{display:flex;align-items:flex-end;gap:.5rem;flex-wrap:wrap;padding-top:.5rem}
+.pact-capability-link-controls label{flex:1 1 180px;min-width:0}
+.pact-capability-label{display:block;font-size:.78rem;color:var(--ifm-color-emphasis-700);font-weight:600;margin-bottom:.2rem}
+.pact-capability-link-controls select{display:block;width:100%;padding:.43rem;border:1px solid var(--ifm-color-emphasis-300);border-radius:6px;background:var(--ifm-background-color);color:var(--ifm-font-color-base);font:inherit;font-size:.85rem;min-width:0}
+.pact-capability-feedback{font-size:.8rem;margin:.4rem 0 0 1.35rem;overflow-wrap:anywhere}
+.pact-capability-feedback[role='alert']{color:var(--ifm-color-danger-dark)}
+.pact-capability-save{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap;border-top:1px solid var(--ifm-color-emphasis-300);padding-top:.65rem;margin-top:.7rem}
+.pact-capability-save>small{color:var(--ifm-color-emphasis-700)}
+@media(max-width:600px){
+ .pact-communications-tabs{width:100%;justify-content:space-between}
+ .pact-communications-tabs button{flex:1;padding:.4rem .35rem;font-size:.8rem}
+ .pact-capability-filter{width:100%}
+ .pact-capability-filter button{flex:1;padding:.35rem .3rem;font-size:.78rem}
+ .pact-capability-toolbar .pact-member-compact-totals{gap:.75rem}
+ .pact-capability-toolbar .pact-member-compact-totals>div{flex:1 1 90px}
+ .pact-capability-group>summary>strong{flex-basis:130px}
+ .pact-capability-link-manager,.pact-capability-linked-chips,.pact-capability-system-links,.pact-capability-missing,.pact-capability-feedback{margin-left:0}
+ .pact-capability-item-heading .button{font-size:.76rem}
+}
+
+/* Unified workspace masthead: review information alongside title. */
+.pact-equipment-panel .pact-workspace-masthead{gap:.6rem 1rem;padding:0 0 .65rem;align-items:center}
+.pact-workspace-masthead h2{font-size:1.35rem;line-height:1.25;flex:1 1 245px;min-width:0;overflow-wrap:anywhere}
+.pact-equipment-panel .pact-workspace-masthead .pact-inventory-review-compact{flex:0 1 auto;border:0;padding:0;gap:.35rem .5rem;justify-content:flex-end;align-items:center;min-width:0}
+.pact-equipment-panel .pact-inventory-review-compact .pact-inventory-review-info{flex:0 1 auto;font-size:.74rem;line-height:1.3}
+.pact-inventory-review-compact .pact-inventory-review-info strong{font-size:.78rem;white-space:nowrap}
+.pact-inventory-review-compact .pact-inventory-review-info small{font-size:.7rem}
+.pact-inventory-review-compact .pact-request-status{font-size:.73rem;line-height:1.25;white-space:normal}
+.pact-inventory-review-compact .button,.pact-workspace-context-actions>.button{font-size:.8rem;padding:.3rem .65rem;white-space:nowrap}
+.pact-inventory-review-compact .pact-inventory-review-message{font-size:.75rem;text-align:right}
+.pact-workspace-viewbar{display:flex;align-items:center;justify-content:space-between;gap:.35rem .75rem;flex-wrap:wrap;margin:.15rem 0 .45rem;min-width:0}
+.pact-workspace-tabs{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;min-width:0}
+.pact-workspace-tabs button{font:inherit;font-size:.83rem;font-weight:550;line-height:1.35;padding:.5rem .12rem .4rem;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--ifm-color-emphasis-700);cursor:pointer;white-space:nowrap}
+.pact-workspace-tabs button[aria-pressed=true]{color:var(--ifm-color-primary);font-weight:700;border-bottom-color:var(--ifm-color-primary)}
+.pact-workspace-tabs button:focus-visible,.pact-workspace-context-actions button:focus-visible{outline:2px solid var(--ifm-color-primary);outline-offset:2px}
+.pact-workspace-context-actions{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:.35rem;margin-left:auto}
+.pact-workspace-display-toggle{padding:2px;gap:2px}
+.pact-workspace-display-toggle button{padding:.25rem .5rem;font-size:.78rem}
+.pact-equipment-panel .pact-workspace-masthead + div{min-width:0}
+@media(max-width:650px){
+ .pact-equipment-panel .pact-workspace-masthead .pact-inventory-review-compact{justify-content:flex-start;flex:1 1 100%}
+ .pact-inventory-review-compact .pact-inventory-review-message{text-align:left}
+ .pact-workspace-tabs{gap:.6rem}
+ .pact-workspace-tabs button{min-height:38px}
+ .pact-workspace-context-actions>.button,.pact-inventory-review-compact .button{min-height:36px}
+}
+@media(max-width:420px){
+ .pact-workspace-viewbar{gap:.2rem .45rem}
+ .pact-workspace-tabs{flex:1 1 100%}
+ .pact-workspace-context-actions{margin-left:0;flex:1 1 auto;justify-content:flex-end}
+ .pact-equipment-panel .pact-inventory-review-compact .pact-inventory-review-info{flex:1 1 105px}
+}
+
+/* Restore the primary three-way selector to the top right. */
+.pact-equipment-panel .pact-workspace-masthead{gap:.35rem .75rem;align-items:center}
+.pact-workspace-masthead .pact-workspace-primary-tabs{margin-left:auto;flex:0 0 auto;max-width:100%}
+.pact-workspace-primary-tabs button{padding:.35rem .55rem;white-space:nowrap}
+.pact-equipment-panel .pact-workspace-masthead .pact-inventory-review-compact{flex:1 1 100%;justify-content:flex-start;gap:.35rem .55rem}
+.pact-inventory-review-compact .pact-inventory-review-info{display:flex;align-items:baseline;gap:.25rem;flex-wrap:wrap}
+.pact-inventory-review-compact .pact-inventory-review-message{text-align:left}
+@media(max-width:600px){
+ .pact-workspace-masthead .pact-workspace-primary-tabs{flex:1 1 100%;margin:0;width:100%;justify-content:space-between}
+ .pact-workspace-primary-tabs button{flex:1;padding:.35rem .25rem;min-height:36px}
+}
+
+/* PACT member inventory layout v1: isolated to Leadership inventory */
+.pact-member-inventory{min-width:0;max-width:100%;box-sizing:border-box}
+.pact-member-inventory>.pact-member-inventory-summary{display:flex;align-items:center;justify-content:space-between;gap:1rem;list-style:none;cursor:pointer;min-width:0}
+.pact-member-inventory>.pact-member-inventory-summary::-webkit-details-marker{display:none}
+.pact-member-inventory-summary h2{margin:0;min-width:0;font-size:1.25rem;line-height:1.35}
+.pact-member-inventory-chevron{flex:none;width:10px;height:10px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 .2rem .25rem}
+.pact-member-inventory[open]>.pact-member-inventory-summary .pact-member-inventory-chevron{transform:rotate(225deg);margin-top:.45rem}
+.pact-member-inventory-summary:focus-visible{outline:2px solid var(--ifm-color-primary);outline-offset:4px;border-radius:3px}
+.pact-member-inventory-body{min-width:0;padding-top:.7rem}
+.pact-member-inventory .pact-equipment-table-scroll{width:100%;max-width:100%;overflow-x:auto}
+.pact-member-inventory .pact-member-inventory-table{display:table;table-layout:fixed;width:100%;min-width:900px;margin:0}
+.pact-member-inventory .pact-member-inventory-table th{white-space:normal;overflow-wrap:normal;word-break:normal;hyphens:none;text-align:center;vertical-align:middle;line-height:1.35}
+.pact-member-inventory .pact-member-inventory-table td{overflow-wrap:normal;word-break:normal;hyphens:none;line-height:1.5}
+.pact-member-inventory .pact-member-inventory-table td:nth-child(1),.pact-member-inventory .pact-member-inventory-table td:nth-child(3){overflow-wrap:break-word}
+.pact-member-inventory .pact-member-inventory-table th:nth-child(4),.pact-member-inventory .pact-member-inventory-table td:nth-child(4){white-space:nowrap;text-align:center}
+.pact-member-inventory .pact-member-inventory-table td:nth-child(6){text-align:center}
+.pact-member-inventory .pact-member-inventory-table .pact-equipment-chips{min-width:0}
+.pact-member-inventory .pact-member-inventory-table .pact-equipment-chips>span{max-width:100%;overflow-wrap:break-word}
+
+/* PACT unified leadership inventory views */
+.pact-team-inventory-navigation{display:flex;justify-content:flex-end;gap:.5rem;margin:0 0 .45rem}
+.pact-team-inventory-toggle{flex:0 1 auto;max-width:100%}
+.pact-team-inventory-toggle button{white-space:nowrap}
+.pact-team-inventory-view,.pact-team-inventory-content{min-width:0;max-width:100%}
+.pact-team-inventory-view[hidden]{display:none!important}
+.pact-team-inventory-content>.pact-equipment-totals{margin-top:.55rem}
+@media(max-width:600px){.pact-team-inventory-toggle{width:100%}.pact-team-inventory-toggle button{flex:1;min-height:36px}}
+
+/* PACT three-view leadership inventory */
+@media(max-width:600px){
+ .pact-team-inventory-toggle button{min-width:0;padding:.35rem .25rem;font-size:.8rem}
+}

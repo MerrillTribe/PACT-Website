@@ -341,7 +341,7 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
  </section>;
 }
 
-export function TeamSystems({members,options,capabilityState}){
+export function TeamSystems({members,options,capabilityState,embedded=false}){
  const state=useSystems(null,true),equipment=useEquipment(null,true);
  const [search,setSearch]=useState(''),[type,setType]=useState('all'),[district,setDistrict]=useState('all'),[cap,setCap]=useState('all'),[availability,setAvailability]=useState('all');
  const rows=useMemo(()=>{
@@ -353,7 +353,7 @@ export function TeamSystems({members,options,capabilityState}){
   const hay=[s.name,s.type,s.member.name,s.member.firstName,s.member.lastName,s.member.id,s.member.callSign,s.member.gmrsCallSign,...s.componentsResolved.map(c=>c.equipment?equipmentName(c.equipment):'')].join(' ').toLowerCase();
   return hay.includes(search.trim().toLowerCase())&&(type==='all'||type===s.type)&&(district==='all'||(district==='unassigned'?!DISTRICT_NAMES.includes(d):district===d))&&(cap==='all'||s.capabilities.includes(cap))&&(availability==='all'||availability==='available'&&s.individuallyAvailable||availability==='conflict'&&s.conflicts.length>0||availability==='unavailable'&&!s.individuallyAvailable);
  });
- return <section className="pact-equipment-panel" aria-label="Team communications systems"><h2>Team Communications Systems</h2>
+ return <section className={embedded?"pact-team-inventory-content":"pact-equipment-panel"} aria-label="Team communications systems">{!embedded&&<h2>Team Communications Systems</h2>}
  {state.error||equipment.error?<p role="alert">Unable to load systems or equipment: {state.error||equipment.error}</p>:!state.ready||!equipment.ready?<p>Loading systems…</p>:<>
   <div className="pact-equipment-totals"><div><strong>{rows.length}</strong><small>Reported systems</small></div><div><strong>{new Set(rows.map(s=>s.memberId)).size}</strong><small>Members reporting systems</small></div><div><strong>{rows.filter(s=>s.individuallyAvailable).length}</strong><small>Individually available</small></div><div><strong>{rows.filter(s=>s.conflicts.length).length}</strong><small>Shared equipment conflicts</small></div></div>
   <div className="pact-equipment-fields pact-equipment-filters"><label className="pact-equipment-wide">Search systems<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Member, call sign, system, component…"/></label>
