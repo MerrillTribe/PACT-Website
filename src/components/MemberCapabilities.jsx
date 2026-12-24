@@ -1,11 +1,12 @@
 import {districtName, districtNumber, DISTRICT_NAMES, NEIGHBORHOODS} from '../lib/pactDistricts';
-import React,{useEffect,useState} from 'react';
-import {collection,doc,onSnapshot,serverTimestamp,setDoc} from 'firebase/firestore';
-import {db} from '../lib/pactFirebase';
-import {ReviewStatus,reviewDate} from './ReadinessDisplay';
-import MemberEquipment,{useEquipment,CapabilityEquipmentLinks,TeamEquipmentInventory} from './MemberEquipment';
+import React,{useEffect,useRef,useState} from 'react';
+import {collection,doc,onSnapshot,serverTimestamp,runTransaction} from 'firebase/firestore';
+import {auth,db} from '../lib/pactFirebase';
+import MemberEquipment,{useEquipment,TeamEquipmentInventory} from './MemberEquipment';
 import MemberSystems,{TeamSystems,useSystems} from './MemberSystems';
 import InventoryReview from './InventoryReview';
+import CapabilityWorkspace from './CapabilityWorkspace';
+import {capabilityInventory,missingNewLinks,updateCapabilityAssociation} from './capabilityInventory.mjs';
 export const capabilityGroups = [
  ['Analog Voice Communications',[['vhf','VHF amateur radio'],['uhf','UHF amateur radio'],['hf','HF amateur radio'],['gmrs','GMRS'],['murs','MURS'],['frs','FRS'],['cb','CB radio']]],
  ['Digital Voice Communications',[['dmr','DMR'],['dstar','D-STAR'],['fusion','System Fusion'],['p25','P25'],['nxdn','NXDN']]],
@@ -19,30 +20,95 @@ const clean=v=>Array.isArray(v)?[...new Set(v.filter(x=>allowed.has(x)))]:[];
 const panel={border:'1px solid var(--ifm-color-emphasis-300)',borderRadius:12,padding:'1rem',margin:'1.5rem 0'};
 const control={width:'100%',padding:'0.55rem',maxWidth:'100%'};
 const day=t=>t?.toDate?.()?.toLocaleDateString('en-US',{dateStyle:'long',timeZone:'America/Denver'})||'Not yet reviewed';
+const sameValues=(a,b)=>JSON.stringify([...clean(a)].sort())===JSON.stringify([...clean(b)].sort());
+const sameReview=(a,b)=>a==null&&b==null||a!=null&&b!=null&&a.isEqual?.(b)===true;
+
 export default function MemberCapabilities({memberId}){
  const equipment=useEquipment(memberId);
  const systems=useSystems(memberId);
  const [capabilityMutation,setCapabilityMutation]=useState(false);
  const [equipmentView,setEquipmentView]=useState('equipment');
- const [selected,setSelected]=useState([]),[review,setReview]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(false),[dirty,setDirty]=useState(false),[message,setMessage]=useState('');
- const canConfirm=!loading&&!error&&!dirty&&!busy&&!capabilityMutation;
- useEffect(()=>{if(!db||!memberId){setLoading(false);return;}setLoading(true);return onSnapshot(doc(db,'memberCapabilities',memberId),snap=>{const v=snap.data();setSelected(clean(v?.capabilities));setReview(v?.reviewedAt||null);setLoading(false);setDirty(false);setError('');},e=>{setError(e.message);setLoading(false);});},[memberId]);
- async function save(){if(!memberId||busy||loading||error||capabilityMutation)return;setBusy(true);setMessage('');try{await setDoc(doc(db,'memberCapabilities',memberId),{capabilities:clean(selected),reviewedAt:serverTimestamp()});setMessage('Communications capabilities saved.');}catch(e){setMessage('Unable to save: '+e.message);}finally{setBusy(false);}}
- return <><section style={panel} className="pact-ready-dashboard"><h2>My Communications Capabilities</h2><p>Select the equipment and systems you have available and can operate. PACT leadership can view these self-reported capabilities for operational planning. They do not establish current availability, authorization, or proficiency verification.</p>{loading?<p>Loading capabilities…</p>:error?<p role="alert">Unable to load: {error}</p>:!memberId?<p>A linked membership account is required.</p>:<>
- <div className="pact-ready-review"><div><small>Reported capabilities</small><strong className="pact-ready-cap-count">{selected.length}</strong></div><div><small>Last reviewed</small><strong>{day(review)}</strong></div><ReviewStatus date={reviewDate(review)}/></div>
- <fieldset disabled={busy||capabilityMutation} className="pact-ready-fieldset">{capabilityGroups.map(([title,items])=>{const active=items.filter(([id])=>selected.includes(id));return <details key={title} className="pact-ready-group pact-ready-cap-group"><summary><span className="pact-ready-chevron" aria-hidden="true"/><span><strong>{title}</strong><small>{active.length} selected · Expand to edit</small></span><span className="pact-request-status pact-request-status--unverified">{active.length} selected</span><span className="pact-ready-chips">{active.length?active.map(([id,label])=>{const n=equipment.rows.filter(r=>r.capabilities?.includes(id)).length;return <span key={id}>{label}{equipment.ready&&n>0?' · '+n+' linked':''}</span>}):<small>No capabilities selected</small>}</span></summary><div className="pact-ready-items pact-ready-cap-items">{items.map(([id,label])=><label key={id}><input type="checkbox" checked={selected.includes(id)} onChange={e=>{const checked=e.target.checked;setSelected(old=>checked?[...new Set([...old,id])]:old.filter(x=>x!==id));setDirty(true);setMessage('');}}/><span>{label}<CapabilityEquipmentLinks rows={equipment.rows} ready={equipment.ready} id={id}/></span></label>)}</div></details>;})}</fieldset>
- {dirty&&<p><small>Unsaved changes</small></p>}<button type="button" className="button button--primary" disabled={busy||capabilityMutation} onClick={save}>{busy?'Saving…':'Save Communications Capabilities'}</button>{message&&<p role="status">{message}</p>}</>}</section>
- {memberId&&<section className="pact-equipment-panel" aria-label="My Communications Equipment">
-   <div className="pact-equipment-header pact-equipment-workspace-header"><h2>My Communications Equipment</h2>
-    <div className="pact-equipment-view-toggle" role="group" aria-label="Equipment inventory view">
-     {['equipment','systems'].map(view=><button key={view} type="button" aria-pressed={equipmentView===view} aria-controls={'pact-equipment-view-'+view} onClick={()=>setEquipmentView(view)}>{view==='equipment'?'Equipment':'Systems'}</button>)}
-    </div>
+ const [selected,setSelected]=useState([]),[confirmed,setConfirmed]=useState([]),[review,setReview]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const [linkBusy,setLinkBusy]=useState(false),[linkMessage,setLinkMessage]=useState(null);
+ const lock=useRef(false),dirtyRef=useRef(false),baseline=useRef(null);
+ const dirty=!sameValues(selected,confirmed);
+ const canConfirm=!loading&&!error&&!dirty&&!busy&&!capabilityMutation&&!linkBusy;
+ useEffect(()=>{
+  setSelected([]);setConfirmed([]);setReview(null);setError('');setMessage('');setLinkMessage(null);dirtyRef.current=false;baseline.current=null;
+  if(!db||!memberId){setLoading(false);return;}
+  setLoading(true);
+  return onSnapshot(doc(db,'memberCapabilities',memberId),{includeMetadataChanges:true},snap=>{
+   if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+   const v=snap.data(),next=clean(v?.capabilities),date=v?.reviewedAt||null;
+   const previous=baseline.current;
+   const unchanged=previous&&previous.exists===snap.exists()&&sameValues(previous.ids,next)&&sameReview(previous.review,date);
+   // Preserve local changes when a capability write arrives from another tool.
+   if(!dirtyRef.current||!previous){setSelected(next);dirtyRef.current=false;}
+   else if(!unchanged){
+    setSelected(old=>{
+     const additions=old.filter(id=>!previous.ids.includes(id)),removals=previous.ids.filter(id=>!old.includes(id));
+     const merged=[...new Set([...next.filter(id=>!removals.includes(id)),...additions])];
+     dirtyRef.current=!sameValues(merged,next);return merged;
+    });
+   }
+   setConfirmed(next);setReview(date);baseline.current={exists:snap.exists(),ids:next,review:date};
+   setLoading(false);setError('');
+  },e=>{setError(e.message);setLoading(false);});
+ },[memberId]);
+ function select(id,value){
+  if(busy||capabilityMutation||linkBusy||!allowed.has(id))return;
+  if(value&&(!equipment.ready||!equipment.rows.some(r=>r.memberId===memberId&&r.capabilities?.includes(id))))return;
+  setSelected(old=>{const next=value?[...new Set([...old,id])]:old.filter(x=>x!==id);dirtyRef.current=!sameValues(next,confirmed);return next;});setMessage('');
+ }
+ function reset(){setSelected(confirmed);dirtyRef.current=false;setMessage('');}
+ async function save(){
+  if(!memberId||lock.current||busy||loading||error||capabilityMutation||linkBusy||!equipment.ready||!baseline.current)return;
+  const index=capabilityInventory(equipment.rows,systems.rows,memberId,capabilityOptions);
+  if(missingNewLinks(selected,confirmed,index).length){setMessage('Link equipment to each newly reported capability before saving.');return;}
+  lock.current=true;setBusy(true);setMessage('');
+  const base=baseline.current,desired=clean(selected);
+  try{
+   const uid=auth.currentUser?.uid;if(!uid)throw Error('Sign in again.');
+   const ref=doc(db,'memberCapabilities',memberId);
+   await runTransaction(db,async tx=>{
+    const snap=await tx.get(ref),current=snap.data();
+    if(auth.currentUser?.uid!==uid||snap.exists()!==base.exists||!sameValues(current?.capabilities,base.ids)||!sameReview(current?.reviewedAt||null,base.review))throw Error('Your capability profile changed. Reopen the capabilities view and try again.');
+    // Associations were confirmed by the server-backed inventory listener.
+    // Avoid cross-inventory transaction reads: the capability profile is a self-report.
+    if(auth.currentUser?.uid!==uid)throw Error('Account changed.');
+    tx.set(ref,{capabilities:desired,reviewedAt:serverTimestamp()});
+   });
+   dirtyRef.current=false;setMessage('Communications capabilities saved.');
+  }catch(e){setMessage('Unable to save: '+(e.message||'Unknown error'));}finally{lock.current=false;setBusy(false);}
+ }
+ async function changeEquipmentLink(row,id,linked){
+  if(!memberId||!equipment.ready||lock.current||busy||capabilityMutation||linkBusy||!allowed.has(id)||row.memberId!==memberId)return;
+  lock.current=true;setLinkBusy(true);setLinkMessage(null);
+  try{
+   const uid=auth.currentUser?.uid;if(!uid)throw Error('Sign in again.');
+   const ref=doc(db,'memberEquipment',row.id);
+   await runTransaction(db,async tx=>{
+    const snap=await tx.get(ref),current=snap.data();
+    if(auth.currentUser?.uid!==uid||!snap.exists()||current.memberId!==memberId||!row.updatedAt?.isEqual?.(current.updatedAt))throw Error('Equipment changed. Reopen the links and try again.');
+    const next=updateCapabilityAssociation(current.capabilities,id,linked,capabilityOptions);
+    tx.update(ref,{capabilities:next,updatedAt:serverTimestamp()});
+   });
+   setLinkMessage({capId:id,text:linked?'Equipment linked. Confirm your capability separately.':'Equipment unlinked. Any existing reported capability is preserved.',error:false});
+  }catch(e){setLinkMessage({capId:id,text:e.message||'Unable to update equipment link.',error:true});}finally{lock.current=false;setLinkBusy(false);}
+ }
+ if(!memberId)return <section className="pact-equipment-panel"><h2>My Equipment & Capabilities</h2><p>A linked membership account is required.</p></section>;
+ const navigation=<div className="pact-equipment-view-toggle pact-communications-tabs pact-workspace-primary-tabs" role="group" aria-label="My equipment and capabilities views">
+    {[['equipment','Equipment'],['systems','Systems'],['capabilities','Capabilities']].map(([view,label])=><button key={view} type="button" aria-pressed={equipmentView===view} aria-controls={'pact-equipment-view-'+view} onClick={()=>setEquipmentView(view)}>{label}</button>)}
+   </div>;
+ return <section className="pact-equipment-panel" aria-label="My Equipment & Capabilities">
+   <div className="pact-equipment-header pact-equipment-workspace-header pact-workspace-masthead"><h2>My Equipment &amp; Capabilities</h2>
+    {navigation}
+    <InventoryReview key={memberId} memberId={memberId} equipment={equipment} systems={systems} compact/>
    </div>
-   <InventoryReview key={memberId} memberId={memberId} equipment={equipment} systems={systems}/>
-   <div id="pact-equipment-view-equipment" hidden={equipmentView!=='equipment'}><MemberEquipment embedded key={memberId} memberId={memberId} state={equipment} groups={capabilityGroups} options={capabilityOptions} selected={selected} canConfirm={canConfirm} onCapabilityMutation={setCapabilityMutation}/></div>
-   <div id="pact-equipment-view-systems" hidden={equipmentView!=='systems'}><MemberSystems embedded key={'systems-'+memberId} memberId={memberId} equipment={equipment} state={systems} groups={capabilityGroups} options={capabilityOptions} selected={selected} canConfirm={canConfirm} onCapabilityMutation={setCapabilityMutation}/></div>
- </section>}
- </>;
+   <div id="pact-equipment-view-equipment" hidden={equipmentView!=='equipment'}><MemberEquipment embedded key={memberId} memberId={memberId} state={equipment} groups={capabilityGroups} options={capabilityOptions} selected={confirmed} canConfirm={canConfirm} onCapabilityMutation={setCapabilityMutation}/></div>
+   <div id="pact-equipment-view-systems" hidden={equipmentView!=='systems'}><MemberSystems embedded key={'systems-'+memberId} memberId={memberId} equipment={equipment} state={systems} groups={capabilityGroups} options={capabilityOptions} selected={confirmed} canConfirm={canConfirm} onCapabilityMutation={setCapabilityMutation}/></div>
+   <div id="pact-equipment-view-capabilities" hidden={equipmentView!=='capabilities'}><CapabilityWorkspace key={'capabilities-'+memberId} memberId={memberId} groups={capabilityGroups} options={capabilityOptions} equipment={equipment} systems={systems} selected={selected} confirmed={confirmed} review={review} formatReview={day} dirty={dirty} busy={busy} linkBusy={linkBusy} capabilityMutation={capabilityMutation} loading={loading} error={error} message={message} linkMessage={linkMessage} onSelect={select} onSave={save} onReset={reset} onLink={changeEquipmentLink} onEquipment={()=>setEquipmentView('equipment')}/></div>
+ </section>;
 }
 
 export function useTeamCapabilities(role){

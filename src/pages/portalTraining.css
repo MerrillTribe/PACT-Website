@@ -308,44 +308,195 @@
   .pact-history-count { grid-column: 2; }
 }
 
-/* PACT admin pending actions */
-.pact-pending-actions h2 { font-size: 1.2rem; margin: 0 0 .8rem; }
-.pact-pending-actions-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .75rem; }
-@media (min-width:651px) and (max-width:1000px) { .pact-pending-actions-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
-.pact-pending-action { font: inherit; color: var(--ifm-font-color-base); text-align: left; background: var(--ifm-background-surface-color); border: 1px solid var(--ifm-color-emphasis-300); border-radius: 9px; padding: .8rem 1rem; display: flex; flex-direction: column; gap: .2rem; cursor: pointer; min-width: 0; }
-.pact-pending-action:hover { border-color: var(--ifm-color-primary); background: var(--ifm-color-emphasis-100); }
-.pact-pending-action:focus-visible { outline: 2px solid var(--ifm-color-primary); outline-offset: 3px; }
-.pact-pending-action-label { font-weight: 600; font-size: .92rem; }
-.pact-pending-action-count { font-size: 1.65rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
-.pact-pending-action--attention .pact-pending-action-count { color: var(--ifm-color-warning-darkest); }
-[data-theme='dark'] .pact-pending-action--attention .pact-pending-action-count { color: var(--ifm-color-warning-lightest); }
-.pact-pending-action-description { color: var(--ifm-color-emphasis-700); font-size: .8rem; }
-#pact-account-queue, #pact-training-queue, #pact-attendance-queue { scroll-margin-top: calc(var(--ifm-navbar-height) + 1rem); }
-@media (max-width: 650px) { .pact-pending-actions-grid { grid-template-columns: 1fr; } }
+
+/* PACT pending actions */
+
+.pact-pending-actions h2 {
+  font-size: var(--ifm-h2-font-size, 2rem);
+  margin: 0 0 .8rem;
+}
+
+.pact-pending-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .75rem;
+}
+
+/* Pending action cards */
+
+.pact-pending-action {
+  display: grid;
+  grid-template-rows:
+    minmax(2.8rem, 1fr)
+    2.6rem
+    minmax(2.5rem, 1fr);
+  align-items: center;
+  justify-items: stretch;
+  gap: .35rem;
+  min-width: 0;
+  padding: .8rem 1rem;
+  font: inherit;
+  text-align: center;
+  color: var(--ifm-font-color-base);
+  background: var(--ifm-background-surface-color);
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+/* Synchronize rows across adjacent cards */
+
+@supports (grid-template-rows: subgrid) {
+  .pact-pending-action {
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+}
+
+.pact-pending-action:hover {
+  border-color: var(--ifm-color-primary);
+  background: var(--ifm-color-emphasis-100);
+}
+
+.pact-pending-action:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 3px;
+}
+
+/* Card heading */
+
+.pact-pending-action-label {
+  font-weight: 600;
+  font-size: 1.1rem;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Card statistic */
+
+.pact-pending-action-count {
+  display: block;
+  font-size: 2rem;
+  line-height: 1.3;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.pact-pending-action--attention
+.pact-pending-action-count {
+  color: var(--ifm-color-warning-darkest);
+}
+
+[data-theme='dark']
+.pact-pending-action--attention
+.pact-pending-action-count {
+  color: var(--ifm-color-warning-lightest);
+}
+
+/* Status description and dropdown arrow */
+
+.pact-pending-action-description {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.5rem;
+  padding-inline: 1.25rem;
+  color: var(--ifm-color-emphasis-700);
+  font-size: .95rem;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.pact-pending-action-open-icon {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+#pact-account-queue,
+#pact-training-queue,
+#pact-attendance-queue {
+  scroll-margin-top: calc(var(--ifm-navbar-height) + 1rem);
+}
+
+/* Responsive card layout */
+
+@media (min-width: 651px) and (max-width: 1000px) {
+  .pact-pending-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .pact-pending-actions-grid {
+    grid-template-columns: 1fr;
+  }
+}
 
 /* PACT pending actions modal */
-.pact-review-modal { width: min(900px, calc(100% - 2rem)); max-height: 85vh; max-height: 85dvh; padding: 0; border: 1px solid var(--ifm-color-emphasis-300); border-radius: 12px; background: var(--ifm-background-surface-color); color: var(--ifm-font-color-base); box-shadow: 0 16px 60px #0004; overflow: auto; }
-.pact-review-modal::backdrop { background: rgba(0,0,0,.48); }
-.pact-review-modal-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; background: var(--ifm-background-surface-color); border-bottom: 1px solid var(--ifm-color-emphasis-300); }
-.pact-review-modal-header h2 { margin: 0; font-size: 1.2rem; }
-.pact-review-modal-content { padding: 1.25rem; overflow-wrap: anywhere; }
-body:has(.pact-review-modal[open]) { overflow: hidden; }
-@media (max-width: 650px) { .pact-review-modal-content { padding: .8rem; } .pact-review-modal-header { padding: .8rem; } }
 
-/* PACT modal-only leadership reviews */
-.pact-review-modal:not([open]) { display: none; }
-.pact-review-modal-header { justify-content: flex-end; padding: .55rem 1.25rem; border-bottom: 0; }
-.pact-review-modal-content { padding-top: .35rem; }
-.pact-pending-action-description { display: flex; align-items: center; justify-content: space-between; gap: .45rem; width: 100%; }
-.pact-pending-action-open-icon { flex: 0 0 auto; }
-@media (max-width: 650px) { .pact-review-modal-header { padding: .5rem .8rem; } }
+.pact-review-modal {
+  width: min(900px, calc(100% - 2rem));
+  max-height: 85vh;
+  max-height: 85dvh;
+  padding: 0;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 12px;
+  background: var(--ifm-background-surface-color);
+  color: var(--ifm-font-color-base);
+  box-shadow: 0 16px 60px #0004;
+  overflow: auto;
+}
 
-/* PACT leadership administration layout */
-/* Match the portal's other section headings and enlarge the action tiles. */
-.pact-pending-actions h2 { font-size: var(--ifm-h2-font-size, 2rem); }
-.pact-pending-action-label { font-size: 1.1rem; }
-.pact-pending-action-count { font-size: 2rem; }
-.pact-pending-action-description { font-size: .95rem; }
+.pact-review-modal::backdrop {
+  background: rgba(0,0,0,.48);
+}
+
+.pact-review-modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  padding: .55rem 1.25rem;
+  background: var(--ifm-background-surface-color);
+  border-bottom: 0;
+}
+
+.pact-review-modal-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.pact-review-modal-content {
+  padding: .35rem 1.25rem 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.pact-review-modal:not([open]) {
+  display: none;
+}
+
+body:has(.pact-review-modal[open]) {
+  overflow: hidden;
+}
+
+@media (max-width: 650px) {
+  .pact-review-modal-content {
+    padding: .8rem;
+  }
+
+  .pact-review-modal-header {
+    padding: .5rem .8rem;
+  }
+}
 
 /* PACT tab notifications v1 */
 .pact-tab-pending { display:inline-flex; align-items:center; justify-content:center; vertical-align:middle; margin-inline-start:.45rem; min-width:1.35rem; height:1.35rem; padding:0 .35rem; border-radius:999px; background:#ffedbd; color:#704800; font-size:.8rem; font-weight:700; line-height:1; }

@@ -47,28 +47,28 @@ export function EquipmentForm({draft,setDraft,groups,selected,busy,error,onSave,
    <small>Select only the capabilities this equipment supports.</small>
    <div className="pact-equipment-chips">{suggestions.map(([id,label])=><button className="pact-suggestion-chip" key={id} type="button" disabled={busy} aria-pressed={draft.capabilities.includes(id)} onClick={()=>toggle(id)}>{draft.capabilities.includes(id)?'✓ ':''}{label}</button>)}</div>
   </div>}
-  {linked.length>0&&<p className="pact-equipment-linked">Linked: {linked.map(([,label])=>label).join(', ')}</p>}
-  <details className="pact-equipment-advanced"><summary><strong>Additional Details</strong><small>Specifications, notes and all capabilities</small></summary>
+  {linked.length>0&&<p className="pact-equipment-linked">Linked capabilities: {linked.map(([,label])=>label).join(', ')}</p>}
+  <details className="pact-equipment-advanced"><summary><strong>Additional Details</strong><small>Specifications and notes</small></summary>
    <fieldset disabled={busy} className="pact-equipment-fields">
     <label className="pact-equipment-wide">Technical specifications<input maxLength={300} value={draft.specifications} placeholder={category.spec} onChange={e=>change('specifications',e.target.value)}/></label>
     <label className="pact-equipment-wide">Notes (optional)<textarea rows={2} maxLength={300} value={draft.notes} onChange={e=>change('notes',e.target.value)}/></label>
-   </fieldset>
+   </fieldset></details>
+  <details className="pact-equipment-advanced"><summary><strong>Associated Communications Capabilities</strong><small>{linked.length} linked</small></summary>
   <fieldset disabled={busy} className="pact-equipment-link-fields">
-    <legend>Associated communications capabilities</legend>
     <p><small>Linking equipment does not itself confirm a capability.</small></p>
     {groups.map(([group,items])=><details key={group} open={items.some(([id])=>draft.capabilities.includes(id))||undefined}><summary>{group} · {items.filter(([id])=>draft.capabilities.includes(id)).length} linked</summary>
      <div className="pact-equipment-cap-grid">{items.map(([id,label])=><label key={id} className="pact-equipment-check"><input type="checkbox" checked={draft.capabilities.includes(id)} onChange={e=>change('capabilities',e.target.checked?[...draft.capabilities,id]:draft.capabilities.filter(x=>x!==id))}/><span>{label}{selected.includes(id)&&<small className="pact-equipment-muted"> · selected</small>}</span></label>)}</div>
     </details>)}
   </fieldset></details>
   {newLinks.length>0&&<div className="pact-quick-suggestions"><label className="pact-equipment-check"><input type="checkbox" disabled={busy||(!canConfirm&&draft.confirmLinked!==true)} checked={draft.confirmLinked===true} onChange={e=>change('confirmLinked',e.target.checked)}/><span>I can operate the newly linked capabilities and confirm my existing reported capabilities are still accurate.</span></label>
-    <small>{canConfirm?'Check to add these to My Communications Capabilities when saving.':'Save or finish any communications capability edits first.'}</small>
+    <small>{canConfirm?'Check to report these capabilities when saving. You can also manage them in the Capabilities tab.':'Save or finish any edits in the Capabilities tab first.'}</small>
   </div>}
   {error&&<p role="alert">{error}</p>}
   <div className="pact-equipment-actions"><button className="button button--primary" type="submit" disabled={busy}>{busy?'Saving…':saveLabel}</button><button className="button button--secondary" type="button" disabled={busy} onClick={onCancel}>Cancel</button></div>
  </form>;
 }
 const sameTimestamp=(a,b)=>a?.isEqual?.(b)===true;
-export default function MemberEquipment({memberId,state,groups,options,selected,embedded=false,canConfirm=false,onCapabilityMutation}){
+export default function MemberEquipment({memberId,state,groups,options,selected,embedded=false,navigation,canConfirm=false,onCapabilityMutation}){
  const [draft,setDraft]=useState(null),[deleting,setDeleting]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const lock=useRef(false);
  function start(row){setDeleting(null);setError('');setNotice('');setDraft(row?{...row,capabilities:[...(row.capabilities||[])]}:blankEquipment());}
@@ -115,15 +115,15 @@ export default function MemberEquipment({memberId,state,groups,options,selected,
    });setDeleting(null);setNotice('Equipment removed.');
   }catch(e){setError(e.message||'Unable to remove equipment.');}finally{lock.current=false;setBusy(false);}
  }
- const totals=state.rows.reduce((a,r)=>({items:a.items+r.quantity,available:a.available+(r.available?r.quantity:0)}),{items:0,available:0});
  return <section className={embedded?"pact-equipment-embedded":"pact-equipment-panel"} aria-label="Individual equipment">
-  <div className={"pact-equipment-header"+(embedded?" pact-equipment-embedded-actions":"")}>{!embedded&&<h2>My Communications Equipment</h2>}<button type="button" className="button button--primary button--sm" disabled={!state.ready||busy||!!draft||!!deleting} onClick={()=>start()}>Add Equipment</button></div>
+  {!embedded&&<h2>My Equipment & Capabilities</h2>}
+  <div className="pact-workspace-viewbar">{navigation}<div className="pact-workspace-context-actions"><button type="button" className="button button--primary button--sm" disabled={!state.ready||!!state.error||busy||!!draft||!!deleting} onClick={()=>start()}>Add Equipment</button></div></div>
   {state.error?<p role="alert">Equipment unavailable: {state.error}</p>:!state.ready?<p>Loading equipment…</p>:<>
-    <div className="pact-equipment-totals"><div><strong>{totals.items}</strong><small>Equipment items</small></div><div><strong>{totals.available}</strong><small>Available for deployment</small></div></div>
+    
     {draft&&<EquipmentForm draft={draft} setDraft={setDraft} groups={groups} selected={selected} canConfirm={canConfirm} busy={busy} error={error} onSave={save} onCancel={()=>{setDraft(null);setError('');}}/>}
     {!state.rows.length&&!draft?<p>No equipment reported.</p>:Object.entries(categories).map(([id,c])=>{
      const rows=state.rows.filter(r=>r.category===id);if(!rows.length)return null;
-     return <details key={id} className="pact-equipment-category pact-equipment-category-fold" open={state.rows.length===1||undefined}><summary><strong>{c.label}</strong><small>{rows.reduce((sum,r)=>sum+r.quantity,0)} items</small></summary>{rows.map(r=><article key={r.id} className="pact-equipment-row">
+     return <details key={id} className="pact-equipment-category pact-equipment-category-fold" open={state.rows.length===1||undefined}><summary><span className="pact-member-category-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={({radio:'M4 9h16v11H4z M7 9V3 M7 13h6 M7 16h4 M16 13h1v3h-1z',antenna:'M12 3v18 M7 8l5 5 5-5 M7 21h10',power:'M13 2 4 13h7l-1 9 10-12h-7z',digital:'M4 8h16M16 4l4 4-4 4 M20 16H4m4-4-4 4 4 4',computing:'M4 4h16v12H4z M2 20h20',networking:'M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4 M6 16v-4h12v4',accessories:'M6 3v6 M10 3v6 M4 9h8v4a4 4 0 0 1-8 0z M8 17v4h10',support:'M3 8h18v12H3z M8 8V4h8v4 M3 13h18',other:'M12 3l9 9-9 9-9-9z'})[id]||'M12 3l9 9-9 9-9-9z'}/></svg></span><strong>{c.label}</strong><small>{rows.reduce((sum,r)=>sum+r.quantity,0)} {rows.reduce((sum,r)=>sum+r.quantity,0)===1?"item":"items"}</small></summary>{rows.map(r=><article key={r.id} className="pact-equipment-row">
        <div className="pact-equipment-header"><div><strong>{equipmentName(r)}</strong><small className="pact-equipment-muted">{r.type} · Qty {r.quantity}</small></div><Availability value={r.available}/></div>
        {r.specifications&&<p>{r.specifications}</p>}
        <LinkedLabels ids={r.capabilities} options={options} confirmed={selected}/>
@@ -134,7 +134,6 @@ export default function MemberEquipment({memberId,state,groups,options,selected,
     })}
     {!draft&&error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   </>}
-  <p className="pact-equipment-note"><small><em>Optional, self-reported inventory. Equipment ownership and availability do not establish verified proficiency or deployment readiness.</em></small></p>
  </section>;
 }
 export function CapabilityEquipmentLinks({rows,id,ready}){

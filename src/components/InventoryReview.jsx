@@ -16,7 +16,7 @@ export function useInventoryReviews(){
  },[]);
  return state;
 }
-export default function InventoryReview({memberId,equipment,systems}){
+export default function InventoryReview({memberId,equipment,systems,compact=false}){
  const [state,setState]=useState({ready:false,error:'',data:null}),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[failed,setFailed]=useState(false);
  const lock=useRef(false);
  useEffect(()=>{
@@ -40,9 +40,9 @@ export default function InventoryReview({memberId,equipment,systems}){
    setMessage('Inventory confirmation saved.');
   }catch(e){setFailed(true);setMessage(e.message||'Unable to confirm inventory.');}finally{lock.current=false;setBusy(false);}
  }
- return <div className="pact-inventory-review">
+ return <div className={"pact-inventory-review"+(compact?" pact-inventory-review-compact":"")}>
   {state.error?<small role="alert">Inventory review unavailable: {state.error}</small>:!ready?<small>Loading inventory review…</small>:<>
-   <div className="pact-inventory-review-info"><small>Inventory last confirmed</small><strong>{reviewLabel(t)}</strong></div>
+   <div className="pact-inventory-review-info"><small>{compact?"Inventory confirmed":"Inventory last confirmed"}</small><strong>{reviewLabel(t)}</strong></div>
    {changed?<span className="pact-request-status pact-request-status--pending">Inventory changed</span>:<ReviewStatus date={reviewDate(t)}/>}
    <button type="button" className="button button--secondary button--sm" onClick={confirm} disabled={busy||!hasRecords}>{busy?'Confirming…':'Confirm Inventory'}</button>
   </>}
