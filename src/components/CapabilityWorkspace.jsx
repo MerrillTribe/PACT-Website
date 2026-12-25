@@ -16,7 +16,7 @@ function LinkManager({capId,linked,allRows,options,disabled,onChange}){
   {remaining.length>0?<div className="pact-capability-link-controls"><label><span className="pact-capability-label">Link specific equipment</span><select value={selected?choice:''} disabled={disabled} onChange={e=>setChoice(e.target.value)}><option value="">Select equipment</option>{suggested.length>0&&<optgroup label="Suggested by equipment type">{suggested.map(r=><option key={r.id} value={r.id}>{equipmentName(r)}</option>)}</optgroup>}{other.length>0&&<optgroup label="Other equipment">{other.map(r=><option key={r.id} value={r.id}>{equipmentName(r)}</option>)}</optgroup>}</select></label><button type="button" className="button button--primary button--sm" disabled={disabled||!selected} onClick={()=>{if(selected)onChange(selected,capId,true);}}>Link Equipment</button></div>:<small className="pact-equipment-muted">{allRows.length?'All equipment is already linked.':'Add equipment to your inventory first.'}</small>}
  </div>;
 }
-export default function CapabilityWorkspace({memberId,groups,options,equipment,systems,selected,confirmed,review,formatReview,dirty,busy,linkBusy,capabilityMutation,loading,error,message,linkMessage,onSelect,onSave,onReset,onLink,onEquipment}){
+export default function CapabilityWorkspace({memberId,groups,options,equipment,systems,selected,confirmed,review,formatReview,dirty,busy,linkBusy,capabilityMutation,loading,error,message,linkMessage,onSelect,onSave,onReset,onLink}){
  const [filter,setFilter]=useState('all'),[manager,setManager]=useState(null);
  const inventory=useMemo(()=>capabilityInventory(equipment.rows,systems.rows,memberId,options),[equipment.rows,systems.rows,memberId,options]);
  const selectedSet=new Set(selected),locked=busy||capabilityMutation||linkBusy;
@@ -36,7 +36,6 @@ export default function CapabilityWorkspace({memberId,groups,options,equipment,s
    </div>
    <div className="pact-capability-review"><div><small>Last capability review</small><strong>{formatReview(review)}</strong></div><ReviewStatus date={reviewDate(review)}/></div>
   </div>
-  <div className="pact-capability-tools"><p><small>Link equipment that supports a capability, then confirm that you can operate it. Equipment ownership is not authorization or proficiency verification.</small></p><button type="button" className="button button--secondary button--sm" onClick={onEquipment}>Equipment inventory</button></div>
   {equipment.error?<p role="alert">Equipment links unavailable: {equipment.error}</p>:!equipment.ready?<p role="status">Loading linked equipment…</p>:null}
   {systems.error&&<p role="alert">Linked systems unavailable: {systems.error}</p>}
   <div className="pact-equipment-view-toggle pact-capability-filter" role="group" aria-label="Filter communications capabilities">{[['all','All'],['reported','Reported'],['linked','Equipment linked'],['missing','Needs link']].map(([key,label])=><button type="button" key={key} aria-pressed={filter===key} disabled={(key==='linked'||key==='missing')&&!equipment.ready} onClick={()=>{setFilter(key);setManager(null);}}>{label}</button>)}</div>

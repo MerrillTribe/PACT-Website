@@ -68,7 +68,16 @@ export function EquipmentForm({draft,setDraft,groups,selected,busy,error,onSave,
  </form>;
 }
 const sameTimestamp=(a,b)=>a?.isEqual?.(b)===true;
-export default function MemberEquipment({memberId,state,groups,options,selected,embedded=false,navigation,canConfirm=false,onCapabilityMutation}){
+// Use the existing confirmed systems snapshot, not a new Firestore subscription.
+function equipmentSystemLabels(systems,memberId,equipmentId){
+ if(!systems||systems.error)return 'System links unavailable';
+ if(!systems.ready)return 'Loading system links…';
+ const names=[...new Set((systems.rows||[])
+  .filter(system=>system.memberId===memberId&&system.components&&Object.prototype.hasOwnProperty.call(system.components,equipmentId))
+  .map(system=>typeof system.name==='string'&&system.name.trim()?system.name.trim():'Unnamed system'))];
+ return names.length?names.join(', '):'No system linked';
+}
+export default function MemberEquipment({memberId,state,systems,groups,options,selected,embedded=false,navigation,canConfirm=false,onCapabilityMutation,inventoryReview,inventoryReviewFooter}){
  const [draft,setDraft]=useState(null),[deleting,setDeleting]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const lock=useRef(false);
  function start(row){setDeleting(null);setError('');setNotice('');setDraft(row?{...row,capabilities:[...(row.capabilities||[])]}:blankEquipment());}
@@ -117,14 +126,14 @@ export default function MemberEquipment({memberId,state,groups,options,selected,
  }
  return <section className={embedded?"pact-equipment-embedded":"pact-equipment-panel"} aria-label="Individual equipment">
   {!embedded&&<h2>My Equipment & Capabilities</h2>}
-  <div className="pact-workspace-viewbar">{navigation}<div className="pact-workspace-context-actions"><button type="button" className="button button--primary button--sm" disabled={!state.ready||!!state.error||busy||!!draft||!!deleting} onClick={()=>start()}>Add Equipment</button></div></div>
+  <div className={inventoryReview?"pact-workspace-viewbar pact-equipment-inventory-toolbar":"pact-workspace-viewbar"}>{navigation}<div className="pact-workspace-context-actions"><button type="button" className="button button--primary button--sm" disabled={!state.ready||!!state.error||busy||!!draft||!!deleting} onClick={()=>start()}>Add Equipment</button></div>{inventoryReview}</div>
   {state.error?<p role="alert">Equipment unavailable: {state.error}</p>:!state.ready?<p>Loading equipment…</p>:<>
     
     {draft&&<EquipmentForm draft={draft} setDraft={setDraft} groups={groups} selected={selected} canConfirm={canConfirm} busy={busy} error={error} onSave={save} onCancel={()=>{setDraft(null);setError('');}}/>}
     {!state.rows.length&&!draft?<p>No equipment reported.</p>:Object.entries(categories).map(([id,c])=>{
      const rows=state.rows.filter(r=>r.category===id);if(!rows.length)return null;
      return <details key={id} className="pact-equipment-category pact-equipment-category-fold" open={state.rows.length===1||undefined}><summary><span className="pact-member-category-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={({radio:'M4 9h16v11H4z M7 9V3 M7 13h6 M7 16h4 M16 13h1v3h-1z',antenna:'M12 3v18 M7 8l5 5 5-5 M7 21h10',power:'M13 2 4 13h7l-1 9 10-12h-7z',digital:'M4 8h16M16 4l4 4-4 4 M20 16H4m4-4-4 4 4 4',computing:'M4 4h16v12H4z M2 20h20',networking:'M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4 M6 16v-4h12v4',accessories:'M6 3v6 M10 3v6 M4 9h8v4a4 4 0 0 1-8 0z M8 17v4h10',support:'M3 8h18v12H3z M8 8V4h8v4 M3 13h18',other:'M12 3l9 9-9 9-9-9z'})[id]||'M12 3l9 9-9 9-9-9z'}/></svg></span><strong>{c.label}</strong><small>{rows.reduce((sum,r)=>sum+r.quantity,0)} {rows.reduce((sum,r)=>sum+r.quantity,0)===1?"item":"items"}</small></summary>{rows.map(r=><article key={r.id} className="pact-equipment-row">
-       <div className="pact-equipment-header"><div><strong>{equipmentName(r)}</strong><small className="pact-equipment-muted">{r.type} · Qty {r.quantity}</small></div><Availability value={r.available}/></div>
+       <div className="pact-equipment-header"><div><strong>{equipmentName(r)}</strong><small className="pact-equipment-muted">{equipmentSystemLabels(systems,memberId,r.id)} · Qty {r.quantity}</small></div><Availability value={r.available}/></div>
        {r.specifications&&<p>{r.specifications}</p>}
        <LinkedLabels ids={r.capabilities} options={options} confirmed={selected}/>
        {r.notes&&<p className="pact-equipment-muted">{r.notes}</p>}
@@ -134,6 +143,7 @@ export default function MemberEquipment({memberId,state,groups,options,selected,
     })}
     {!draft&&error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   </>}
+  {inventoryReviewFooter}
  </section>;
 }
 export function CapabilityEquipmentLinks({rows,id,ready}){

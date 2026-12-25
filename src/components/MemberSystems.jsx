@@ -267,11 +267,13 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
   <div className="pact-workspace-viewbar pact-system-viewbar">
    {navigation}
    {canEdit&&!state.error&&!equipment.error&&!draft&&!equipmentEdit&&<>
-    <div className="pact-system-summary"><strong>{results.filter(s=>s.individuallyAvailable).length} of {results.length}</strong><span>{results.length===1?'system':'systems'} individually available</span>{results.some(s=>s.conflicts.length>0)&&<span className="pact-system-summary-conflict">{results.filter(s=>s.conflicts.length>0).length} with shared equipment conflicts</span>}</div>
-    <div className="pact-workspace-context-actions">
-     {results.length>0&&<div className="pact-equipment-view-toggle pact-workspace-display-toggle" role="group" aria-label="Systems display mode">{['list','diagram'].map(mode=><button key={mode} type="button" aria-pressed={systemView===mode} onClick={()=>setSystemView(mode)}>{mode==='list'?'List':'Diagram'}</button>)}</div>}
+    <div className="pact-workspace-context-actions" style={{marginLeft:0,justifyContent:'flex-start'}}>
      <button type="button" className="button button--primary button--sm" disabled={!!deleting||busy} onClick={()=>start()}>Add System</button>
+     {results.some(s=>s.conflicts.length>0)&&<div className="pact-system-summary"><span className="pact-system-summary-conflict">{results.filter(s=>s.conflicts.length>0).length} with shared equipment conflicts</span></div>}
     </div>
+    {results.length>0&&<div className="pact-workspace-context-actions">
+     <div className="pact-equipment-view-toggle pact-workspace-display-toggle" role="group" aria-label="Systems display mode">{['list','diagram'].map(mode=><button key={mode} type="button" aria-pressed={systemView===mode} onClick={()=>setSystemView(mode)}>{mode==='list'?'List':'Diagram'}</button>)}</div>
+    </div>}
    </>}
   </div>
   {state.error||equipment.error?<p role="alert">Unable to load systems or equipment: {state.error||equipment.error}</p>:!canEdit?<p>Loading systems…</p>:<>
@@ -337,7 +339,6 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
    </article>)}
    {!draft&&error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   </>}
-  <p className="pact-equipment-note"><small><em>Systems and capabilities are self-reported. Shared equipment may prevent simultaneous deployment; assess actual readiness separately.</em></small></p>
  </section>;
 }
 
