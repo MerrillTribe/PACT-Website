@@ -298,6 +298,13 @@ For example:
 
 Operators should still use their FCC amateur radio callsign as required by FCC regulations.
 
+### Authentication Cards
+
+During emergency operations, Net Control may request authentication to verify that a reporting station is a current PACT member.
+
+PACT members are encouraged to print their current Authentication Card and keep it readily available with their emergency communications equipment.
+
+Authentication cards are available through the Resources Dashboard of the [PACT Member Portal](/portal/).
 ---
 
 ## Report Information
