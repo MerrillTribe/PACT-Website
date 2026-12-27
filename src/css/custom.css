@@ -1865,12 +1865,6 @@ html[data-theme='dark'] .equipment-disclaimer p {
   line-height: 1.55;
 }
 
-/* Use this only on documentation/PDF checklist links if needed */
-.cert-list-docs ul li a {
-  position: relative;
-  top: 9.5px;
-}
-
 .cert-list-inline li {
   display: block !important;
 }

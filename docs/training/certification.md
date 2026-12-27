@@ -177,41 +177,42 @@ PACT’s certification program closely aligns with UCARES certification requirem
 
   <hr />
 
-  <ul className="cert-list cert-list-docs">
-    <li>
-      <input type="checkbox" /> <strong>1.4</strong> Maintain a documentation binder
+<ul className="cert-list cert-list-docs">
+  <li>
+    <input type="checkbox" /> <strong>1.4</strong> Maintain a documentation binder
+    <ul>
+      <li>
+        <input type="checkbox" />
+        <span>PACT Field Manual (available on the [**Member Portal**](/portal/))</span>
+      </li>
+      <li>
+        <input type="checkbox" />
+        <span>Authentication Card (available on the [**Member Portal**](/portal/))</span>
+      </li>
+      <li>
+        <input type="checkbox" />
+        <span><a href="/files/provo-street-map.pdf" target="_blank" rel="noopener noreferrer"><strong>Provo Street Map</strong></a></span>
+      </li>
+      <li>
+        <input type="checkbox" />
+        <span><a href="/files/pact-map-v1-2.pdf" target="_blank" rel="noopener noreferrer"><strong>PACT District &amp; Frequency Map</strong></a></span>
+      </li>
+      <li>
+        <input type="checkbox" />
+        <span>Notebook</span>
+      </li>
+      <li>
+        <input type="checkbox" />
+        <span>Zipper pouch with writing utensils</span>
+      </li>
+      <li>
+        <input type="checkbox" />
+        <span>Radio manual for handheld radio</span>
+      </li>
+    </ul>
+  </li>
+</ul>
 
-      <ul>
-        <li><input type="checkbox" /> PACT Field Manual (coming soon)</li>
-
-        <li>
-          <input type="checkbox" />
-          <a
-            href="/files/provo-street-map.pdf"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            **Provo Street Map**
-          </a>
-        </li>
-
-        <li>
-          <input type="checkbox" />
-          <a
-            href="/files/pact-map-v1-2.pdf"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            **PACT District & Frequency Map**
-          </a>
-        </li>
-
-        <li><input type="checkbox" /> Notebook</li>
-        <li><input type="checkbox" /> Zipper pouch with writing utensils</li>
-        <li><input type="checkbox" /> Radio manual for handheld radio</li>
-      </ul>
-    </li>
-  </ul>
 </div>
   <div className="cert-checklist-card">
     <div className="cert-card-title">
