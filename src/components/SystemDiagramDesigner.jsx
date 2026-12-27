@@ -105,7 +105,7 @@ function SchematicCanvas({components,connections,positions,editing=false,disable
     <g className="pact-designer-node-icon pact-instrument-icon"><NodeIcon type={c.type} category={c.category} name={c.name} x={n.x+9} y={n.y+9}/></g>
     <text x={n.x+37} y={n.y+16} className="pact-one-line-node-title pact-designer-node-title">{lines.map((line,i)=><tspan key={i} x={n.x+37} dy={i?12:0}>{short(line,c.shared?18:27)}</tspan>)}</text>
     {c.shared&&<g><rect x={n.x+n.w-49} y={n.y+7} width="40" height="13" rx="4" className="pact-equipment-shared-tile"/><text x={n.x+n.w-29} y={n.y+16.4} textAnchor="middle" className="pact-equipment-shared-text">Shared</text></g>}
-    <text x={n.x+10} y={n.y+44} className="pact-one-line-node-subtitle pact-designer-node-subtitle">{short(c.virtualHead?'Part of radio':c.type+(c.quantity>1?' · ×'+c.quantity:''),21)}</text>
+    <text x={n.x+10} y={n.y+44} className="pact-one-line-node-subtitle pact-designer-node-subtitle">{short(c.virtualPart?'Part of radio':c.type+(c.quantity>1?' · ×'+c.quantity:''),21)}</text>
     <circle cx={n.x+132} cy={n.y+40.5} r="3" className={'pact-designer-status-dot pact-one-line-'+c.tone}/>
     <text x={n.x+139} y={n.y+44} className={'pact-one-line-node-status pact-instrument-status pact-one-line-'+c.tone}>{short(c.status,14)}</text>
    </g>;})}

@@ -20,7 +20,7 @@ export function systemError(d){
  if(d.setupMinutes!==null&&(!Number.isInteger(d.setupMinutes)||d.setupMinutes<0||d.setupMinutes>1440))return 'Enter setup time in whole minutes (0–1440), or leave blank.';
  if(d.powerRequirements.length>300||d.notes.length>300)return 'A system field is too long.';
  if(!validComponents(d.components))return 'Select 1–30 equipment records, with a valid quantity for each.';
- if(!validRemoteHeads(d.remoteHeads||{},d.components))return 'Check remote heads and the 30-component diagram limit.';
+ if(!validRemoteHeads(d.remoteHeads||{},d.components))return 'Check radio accessories and the 30-component diagram limit.';
  return connectionError(d.connections||[],graphComponents(d.components,d.remoteHeads));
 }
 // Resolve references by member AND document ID, never by ID alone. Missing,

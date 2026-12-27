@@ -1,0 +1,77 @@
+// Diagram-only endpoints. The historically named remoteHeads map contains both
+// kinds of radio parts; all quantities and availability belong to the radio.
+import {normalizeConnections,MAX_CONNECTIONS} from './systemConnections.mjs';
+import {normalizeDiagramPositions} from './diagramLayout.mjs';
+export const headId=parent=>'head_'+parent;
+export const speakerMicId=parent=>'mic_'+parent;
+export const MAX_GRAPH_NODES=30;
+export const canUseRemoteHead=row=>row?.category==='radio'&&['Mobile radio','Base station','HF transceiver','Radio body'].includes(row.type);
+export const canUseSpeakerMic=row=>row?.category==='radio';
+const map=v=>v&&typeof v==='object'&&!Array.isArray(v);
+export function normalizeRemoteHeads(value,components={}){
+ const out={};
+ if(map(value))for(const [id,parent] of Object.entries(value)){
+  if(typeof parent==='string'&&/^[A-Za-z0-9]{20}$/.test(parent)&&(id===headId(parent)||id===speakerMicId(parent))&&Object.hasOwn(components,parent)&&Number(components[parent])===1)out[id]=parent;
+ }
+ return out;
+}
+export function validRemoteHeads(value,components){
+ if(!map(value))return false;
+ const normalized=normalizeRemoteHeads(value,components);
+ return Object.keys(normalized).length===Object.keys(value).length&&Object.keys(components).length+Object.keys(normalized).length<=MAX_GRAPH_NODES;
+}
+export const graphComponents=(components={},parts={})=>({...components,...Object.fromEntries(Object.keys(normalizeRemoteHeads(parts,components)).map(id=>[id,1]))});
+export const graphCount=system=>Object.keys(graphComponents(system.components,system.remoteHeads)).length;
+export function expandRemoteHeadNodes(nodes,parts){
+ const real=nodes.map(c=>Object.hasOwn(parts||{},headId(c.id))?{...c,type:'Radio body'}:c);
+ const byId=new Map(real.map(c=>[c.id,c]));
+ const virtual=Object.entries(parts||{}).flatMap(([id,parent])=>{
+  const c=byId.get(parent),head=id===headId(parent);
+  return c?[{...c,id,parentId:parent,virtualPart:true,virtualHead:head,name:c.name+(head?' · Head':' · Speaker mic'),type:head?'Remote control head':'Speaker microphone',category:'accessories',specifications:'Part of the radio',quantity:1,shared:false,conflict:false,otherSystems:[],issue:''}]:[];
+ });
+ return [...real,...virtual];
+}
+const touches=(c,id)=>c.from===id||c.to===id;
+const paired=(c,a,b)=>(c.from===a&&c.to===b)||(c.from===b&&c.to===a);
+export function updateRadioParts(system,parent,quantity,withHead,withMic){
+ const components={...system.components,[parent]:quantity},h=headId(parent),m=speakerMicId(parent);
+ const remoteHeads={...normalizeRemoteHeads(system.remoteHeads,system.components)};
+ const hadHead=Object.hasOwn(remoteHeads,h),hadMic=Object.hasOwn(remoteHeads,m);
+ let connections=normalizeConnections(system.connections);
+ // Remember whether the mic was attached to the head before removal; if it
+ // remains selected, relocate just that audio link to the body without
+ // guessing that the physical connector types remain the same.
+ const headMic=connections.some(c=>c.kind==='Audio'&&paired(c,h,m));
+ if(!withHead){delete remoteHeads[h];connections=connections.filter(c=>!touches(c,h));}
+ if(!withMic){delete remoteHeads[m];connections=connections.filter(c=>!touches(c,m));}
+ // An automatically created link has only the universal four fields. Cable
+ // and connector data can be entered using the existing connection editor.
+ if(withHead&&!hadHead){remoteHeads[h]=parent;connections.push({from:parent,to:h,kind:'Control',label:''});}
+ if(withMic&&!hadMic){remoteHeads[m]=parent;connections.push({from:withHead?h:parent,to:m,kind:'Audio',label:''});}
+ if(withMic&&hadMic&&hadHead&&!withHead&&headMic&&!connections.some(c=>c.kind==='Audio'&&paired(c,parent,m))){
+  connections.push({from:parent,to:m,kind:'Audio',label:''});
+ }
+ return {...system,components,remoteHeads,connections,diagramPositions:normalizeDiagramPositions(system.diagramPositions,graphComponents(components,remoteHeads))};
+}
+export function radioPartsError(system,parent,quantity,withHead,withMic,row){
+ const parts=system.remoteHeads||{};
+ if(withHead&&!canUseRemoteHead(row)&&!Object.hasOwn(parts,headId(parent)))return 'Choose a radio that supports a separate control head.';
+ if(withMic&&!canUseSpeakerMic(row)&&!Object.hasOwn(parts,speakerMicId(parent)))return 'Choose a radio for an integrated speaker microphone.';
+ if((withHead||withMic)&&quantity!==1)return 'Radio accessories require a quantity of one radio in this system.';
+ const next=updateRadioParts(system,parent,quantity,withHead,withMic);
+ if(graphCount(next)>MAX_GRAPH_NODES)return 'The diagram is limited to 30 components, including radio accessories.';
+ if(next.connections.length>MAX_CONNECTIONS)return 'Remove a connection before adding radio accessories.';
+ return '';
+}
+export function addWithRadioDefaults(system,id,row){
+ const withHead=canUseRemoteHead(row)&&row.hasRemoteHead===true;
+ const withMic=canUseSpeakerMic(row)&&row.hasSpeakerMic===true;
+ const issue=radioPartsError(system,id,1,withHead,withMic,row);
+ return issue?{issue,system}:{issue:'',system:updateRadioParts(system,id,1,withHead,withMic)};
+}
+export function unlinkRadioOrEquipment(system,id){
+ const components={...system.components};delete components[id];
+ const remoteHeads=normalizeRemoteHeads(system.remoteHeads,components);
+ const valid=graphComponents(components,remoteHeads);
+ return {...system,components,remoteHeads,connections:normalizeConnections(system.connections).filter(c=>Object.hasOwn(valid,c.from)&&Object.hasOwn(valid,c.to)),diagramPositions:normalizeDiagramPositions(system.diagramPositions,valid)};
+}

@@ -3,14 +3,14 @@ import {collection,doc,query,where,runTransaction,serverTimestamp} from 'firebas
 import {auth,db} from '../lib/pactFirebase';
 import {sharedSnapshot} from '../lib/pactSharedSnapshot';
 import {districtName,DISTRICT_NAMES} from '../lib/pactDistricts';
-import {EquipmentForm, useEquipment} from './MemberEquipment';
-import {blankEquipment,normalizeEquipment,equipmentError,equipmentName,mergeConfirmedCapabilities} from './equipmentModel.mjs';
+import {EquipmentForm, EquipmentEditorDialog, planLinkedRadioUpdates, radioSyncNotice, useEquipment} from './MemberEquipment';
+import {blankEquipment,speakerMicTarget,normalizeEquipment,equipmentError,equipmentName,mergeConfirmedCapabilities} from './equipmentModel.mjs';
 import {blankSystem,systemTypes,portabilityOptions,MAX_COMPONENTS,normalizeSystem,systemError,evaluateSystems} from './systemsModel.mjs';
 import './MemberSystems.css';
 import {describeSystem} from './systemsPresentation.mjs';
 import {SavedSchematic,SystemDiagramDesigner} from './SystemDiagramDesigner';
 import {normalizeDiagramPositions} from './diagramLayout.mjs';
-import {headId,canUseRemoteHead,normalizeRemoteHeads,graphComponents,graphCount,expandRemoteHeadNodes,headChangeError,updateRemoteHead,unlinkRadioOrEquipment} from './systemRemoteHeads.mjs';
+import {headId,speakerMicId,canUseRemoteHead,canUseSpeakerMic,normalizeRemoteHeads,graphComponents,graphCount,expandRemoteHeadNodes,radioPartsError,updateRadioParts,systemMicTarget,addWithRadioDefaults,unlinkRadioOrEquipment} from './systemRemoteHeads.mjs';
 import {CONNECTION_BADGES} from './diagramBadges.mjs';
 import {buildRelationshipForest,relationshipConnectorChain,relationshipRailStack,RELATION_COLORS,wirelessRelation} from './systemRelationshipTree.mjs';
 import {normalizeConnections,connectionDescription,connectorLocationLabel,cableConfiguration,cableConfigurationLabel} from './systemConnections.mjs';
@@ -51,7 +51,7 @@ function ComponentAvailability({component}){
  const c=component;
  return <div className="pact-system-component-content">
   <div className="pact-system-component-top">
-   <div className="pact-system-component-name"><strong>{c.name}</strong><small>{c.virtualHead?'Part of radio':c.type+' · Qty '+(c.quantity??'—')}</small></div>
+   <div className="pact-system-component-name"><strong>{c.name}</strong><small>{c.virtualPart?'Part of radio':c.type+' · Qty '+(c.quantity??'—')}</small></div>
    <span className={'pact-equipment-availability'+(c.tone==='available'?' pact-equipment-available':c.tone==='warning'?' pact-system-warning':'')}>{c.status}</span>
   </div>
   {showComponentIssue(c.issue)&&<small className="pact-system-component-issue">{c.issue}</small>}
@@ -133,12 +133,12 @@ function DiagramInspector({selection,system,components,options,selected,busy,onC
  const row=system.componentsResolved.find(x=>x.id===c.id)?.equipment;
  const links=connections.filter(x=>x.from===c.id||x.to===c.id);
  return <section className="pact-diagram-inspector" aria-label="Equipment details">
-  <div className="pact-inspector-header"><div><strong>{c.name}</strong><small>{c.virtualHead?'Part of '+(title(c.parentId)):c.type+' · '+(c.quantity??'—')+' linked'+(row?' / '+row.quantity+' owned':'')}</small></div><span className={'pact-equipment-availability'+(c.tone==='available'?' pact-equipment-available':' pact-system-warning')}>{c.status}</span><button type="button" className="pact-inspector-close" aria-label="Close equipment details" onClick={onClose}>×</button></div>
+  <div className="pact-inspector-header"><div><strong>{c.name}</strong><small>{c.virtualPart?'Part of '+(title(c.parentId)):c.type+' · '+(c.quantity??'—')+' linked'+(row?' / '+row.quantity+' owned':'')}</small></div><span className={'pact-equipment-availability'+(c.tone==='available'?' pact-equipment-available':' pact-system-warning')}>{c.status}</span><button type="button" className="pact-inspector-close" aria-label="Close equipment details" onClick={onClose}>×</button></div>
   {showComponentIssue(c.issue)&&<p className="pact-inspector-issue">{c.issue}</p>}
   {row&&<><div className="pact-inspector-capabilities"><CapabilityTags ids={row.capabilities||[]} options={options} selected={selected}/></div>
    {(row.specifications||row.notes)&&<div className="pact-inspector-notes">{row.specifications&&<p><strong>Specifications: </strong>{row.specifications}</p>}{row.notes&&<p><strong>Notes: </strong>{row.notes}</p>}</div>}</>}
   {links.length>0&&<div className="pact-inspector-section"><strong>Connected equipment</strong>{links.map((link,i)=>{const id=link.from===c.id?link.to:link.from;return <div className="pact-inspector-link" key={i}><button type="button" onClick={()=>onSelect({kind:'equipment',id})}>{title(id)}</button><small>{connectionDescription(link)}</small></div>;})}</div>}
-  {c.virtualHead&&<div className="pact-inspector-section"><button type="button" className="button button--secondary button--sm" onClick={()=>onSelect({kind:'equipment',id:c.parentId})}>View radio</button></div>}
+  {c.virtualPart&&<div className="pact-inspector-section"><button type="button" className="button button--secondary button--sm" onClick={()=>onSelect({kind:'equipment',id:c.parentId})}>View radio</button></div>}
   <div className="pact-inspector-section"><strong>Linked systems</strong><p>{[system.name,...c.otherSystems].join(' · ')}</p>{c.conflict&&<small>{c.required} required across individually available systems · {c.owned} owned</small>}</div>
   {row&&<div className="pact-inspector-actions"><label className="pact-equipment-check"><input type="checkbox" checked={row.available===true} disabled={busy} onChange={e=>onGearAvailability(row,e.target.checked)}/>Equipment available for deployment</label><button type="button" className="button button--secondary button--sm" disabled={busy} onClick={()=>onGearEdit(row)}>Edit equipment</button></div>}
   {feedback?.id===c.id&&<small role={feedback.error?'alert':'status'}>{feedback.text}</small>}
@@ -223,17 +223,22 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
  const results=useMemo(()=>evaluateSystems(state.rows,equipment.rows),[state.rows,equipment.rows]);
  const [systemView,setSystemView]=useState('diagram');
  const [collapsed,setCollapsed]=useState({});
- const [detailsOpen,setDetailsOpen]=useState(false),[componentId,setComponentId]=useState(null),[componentQty,setComponentQty]=useState(''),[remoteHeadChecked,setRemoteHeadChecked]=useState(false),[componentError,setComponentError]=useState(''),[confirmUnlink,setConfirmUnlink]=useState(false),[designerRevision,setDesignerRevision]=useState(0);
+ const [detailsOpen,setDetailsOpen]=useState(false),[componentId,setComponentId]=useState(null),[componentQty,setComponentQty]=useState(''),[remoteHeadChecked,setRemoteHeadChecked]=useState(false),[speakerMicChecked,setSpeakerMicChecked]=useState(false),[micTarget,setMicTarget]=useState('head'),[micTargetEdited,setMicTargetEdited]=useState(false),[componentError,setComponentError]=useState(''),[confirmUnlink,setConfirmUnlink]=useState(false),[designerRevision,setDesignerRevision]=useState(0);
 
  const presentations=useMemo(()=>new Map(results.map(s=>[s.id,describeSystem(s,results)])),[results]);
  const editingRows=[...equipment.rows,...Object.entries(staged).map(([id,r])=>({...r,id,memberId}))];
  const componentRow=componentId?editingRows.find(r=>r.id===componentId):null;
  const hadHead=!!(componentId&&draft&&Object.hasOwn(draft.remoteHeads||{},headId(componentId)));
+ const hadMic=!!(componentId&&draft&&Object.hasOwn(draft.remoteHeads||{},speakerMicId(componentId)));
+ // Preview changes behind the modal; closing without Done leaves the draft untouched.
+ const previewQty=Number(componentQty);
+ const previewIssue=componentId&&draft&&Number.isInteger(previewQty)&&previewQty>=1&&previewQty<=Math.min(componentRow?.quantity||99,99)?radioPartsError(draft,componentId,previewQty,remoteHeadChecked,speakerMicChecked,componentRow,micTarget,micTargetEdited):'';
+ const componentPreview=componentId&&draft&&Number.isInteger(previewQty)&&previewQty>=1&&previewQty<=Math.min(componentRow?.quantity||99,99)&&!previewIssue?updateRadioParts(draft,componentId,previewQty,remoteHeadChecked,speakerMicChecked,micTarget,micTargetEdited):draft;
  const canEdit=state.ready&&equipment.ready;
  function closeEquipmentWindow(){setPickerOpen(false);setComponentId(null);setConfirmUnlink(false);setNewGear(null);setGearError('');}
  function openEquipmentPicker(){if(busy||lock.current)return;setComponentId(null);setPick('');setPickerOpen(true);}
- function openComponent(id){if(busy||lock.current||!draft)return;id=normalizeRemoteHeads(draft.remoteHeads,draft.components)[id]||id;if(!Object.hasOwn(draft.components,id))return;setPickerOpen(false);setComponentQty(draft.components[id]);setRemoteHeadChecked(Object.hasOwn(draft.remoteHeads||{},headId(id)));setComponentError('');setConfirmUnlink(false);setComponentId(id);}
- function applyComponentQuantity(){const q=Number(componentQty);if(!componentId||!Number.isInteger(q)||q<1||q>Math.min(componentRow?.quantity||99,99))return;const issue=headChangeError(draft,componentId,q,remoteHeadChecked,componentRow);if(issue){setComponentError(issue);return;}setDraft(d=>updateRemoteHead(d,componentId,q,remoteHeadChecked));setInitialConnection(null);setDesignerRevision(v=>v+1);setError('');closeEquipmentWindow();}
+ function openComponent(id){if(busy||lock.current||!draft)return;id=normalizeRemoteHeads(draft.remoteHeads,draft.components)[id]||id;if(!Object.hasOwn(draft.components,id))return;setPickerOpen(false);setComponentQty(draft.components[id]);setRemoteHeadChecked(Object.hasOwn(draft.remoteHeads||{},headId(id)));setSpeakerMicChecked(Object.hasOwn(draft.remoteHeads||{},speakerMicId(id)));setMicTarget(systemMicTarget(draft,id,editingRows.find(r=>r.id===id)));setMicTargetEdited(false);setComponentError('');setConfirmUnlink(false);setComponentId(id);}
+ function applyComponentQuantity(){const q=Number(componentQty);if(!componentId||!Number.isInteger(q)||q<1||q>Math.min(componentRow?.quantity||99,99))return;const issue=radioPartsError(draft,componentId,q,remoteHeadChecked,speakerMicChecked,componentRow,micTarget,micTargetEdited);if(issue){setComponentError(issue);return;}setDraft(d=>updateRadioParts(d,componentId,q,remoteHeadChecked,speakerMicChecked,micTarget,micTargetEdited));setInitialConnection(null);setDesignerRevision(v=>v+1);setError('');closeEquipmentWindow();}
  function removeSelectedComponent(){if(!componentId)return;unlink(componentId);setInitialConnection(null);setDesignerRevision(v=>v+1);setError('');closeEquipmentWindow();}
  function start(s,connectionIndex=null){if(lock.current||equipmentEdit)return;setInitialConnection(connectionIndex);setDraft(s?{...s,setupMinutes:s.setupMinutes??'',components:{...s.components},remoteHeads:normalizeRemoteHeads(s.remoteHeads,s.components),connections:normalizeConnections(s.connections),diagramPositions:normalizeDiagramPositions(s.diagramPositions,graphComponents(s.components,s.remoteHeads))}:blankSystem());setDetailsOpen(!s);setComponentId(null);setConfirmUnlink(false);setDesignerRevision(0);setStaged({});setNewGear(null);setGearError('');setPick('');setPickerOpen(false);setError('');setNotice('');setDeleting(null);}
  function editGear(row){
@@ -251,16 +256,19 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
   try{
    const uid=auth.currentUser?.uid;if(!uid)throw new Error('Sign in again.');
    const ref=doc(db,'memberEquipment',equipmentEdit.id);
-   await runTransaction(db,async tx=>{
+   const plan=await runTransaction(db,async tx=>{
     const snap=await tx.get(ref);
     if(auth.currentUser?.uid!==uid||!snap.exists()||snap.data().memberId!==memberId||!sameTimestamp(snap.data().updatedAt,equipmentEdit.updatedAt))throw new Error('Equipment changed. Cancel and reopen the editor.');
     let capRef=null,confirmed=null;
     if(confirm){capRef=doc(db,'memberCapabilities',memberId);const cap=await tx.get(capRef);confirmed=mergeConfirmedCapabilities(cap.data()?.capabilities,selected,data.capabilities,options);}
+    const plan=await planLinkedRadioUpdates(tx,state,memberId,equipmentEdit.id,data,equipmentEdit);
     tx.update(ref,{...data,updatedAt:serverTimestamp()});
     if(confirmed)tx.set(capRef,{capabilities:confirmed,reviewedAt:serverTimestamp()});
+    for(const update of plan.updates)tx.update(update.ref,{...update.data,updatedAt:serverTimestamp()});
+    return plan;
    });
-   setEquipmentEdit(null);setNotice(confirm?'Equipment and confirmed capabilities saved.':'Equipment saved. Linked systems use the updated inventory.');
-  }catch(e){setEquipmentEditError(e.message||'Unable to save equipment.');}finally{lock.current=false;setBusy(false);if(confirm)onCapabilityMutation?.(false);}
+   setEquipmentEdit(null);setNotice((confirm?'Equipment and confirmed capabilities saved.':'Equipment saved.')+radioSyncNotice(plan));
+  }catch(e){setEquipmentEditError(e.code==='permission-denied'?'Firestore refused the equipment or linked-system update. Verify the integrated radio accessories rules are published in the correct Firebase project. No changes were saved.':e.message||'Unable to save equipment.');}finally{lock.current=false;setBusy(false);if(confirm)onCapabilityMutation?.(false);}
  }
  async function toggleGear(row,value){
   if(!canEdit||lock.current||draft||deleting||equipmentEdit||row.memberId!==memberId)return;
@@ -277,9 +285,11 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
   }catch(e){const message=e.message||'Unable to update equipment availability.';setEquipmentFeedback({id:row.id,text:message,error:true});}finally{lock.current=false;setBusy(false);}
  }
  function change(k,v){setDraft(d=>({...d,[k]:v}));setError('');}
- function add(id){
-  if(!id||graphCount(draft)>=MAX_COMPONENTS)return;
-  setDraft(d=>({...d,components:{...d.components,[id]:1}}));
+ function add(id,row){
+  if(!id||Object.hasOwn(draft.components,id)||graphCount(draft)>=MAX_COMPONENTS)return false;
+  const outcome=addWithRadioDefaults(draft,id,row||equipment.rows.find(r=>r.id===id));
+  if(outcome.issue){setGearError(outcome.issue);return false;}
+  setDraft(outcome.system);setGearError('');setError('');return true;
  }
  function unlink(id){setDraft(d=>unlinkRadioOrEquipment(d,id));setStaged(old=>{const next={...old};delete next[id];return next;});}
  function stage(e){
@@ -290,7 +300,7 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
   if(newGear.confirmLinked===true&&!canConfirm&&data.capabilities.some(id=>!selected.includes(id))){setGearError('Finish capability edits or uncheck capability confirmation before adding this component.');return;}
   // Allocate a document ID locally. No database write until Save System.
   const id=doc(collection(db,'memberEquipment')).id;
-  setStaged(old=>({...old,[id]:{...data,confirmLinked:newGear.confirmLinked===true}}));add(id);setNewGear(null);setGearError('');
+  if(!add(id,data))return;setStaged(old=>({...old,[id]:{...data,confirmLinked:newGear.confirmLinked===true}}));setNewGear(null);setGearError('');
  }
  async function save(e){
   e.preventDefault();if(!canEdit||!draft||newGear||pickerOpen||componentId||lock.current)return;
@@ -301,25 +311,27 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
   if(confirm&&!canConfirm){setError('Save or finish capability edits before confirming newly linked capabilities.');return;}
   if(confirm)onCapabilityMutation?.(true);
   lock.current=true;setBusy(true);setError('');setNotice('');
+  let phase='starting the transaction';
   try{
    const uid=auth.currentUser?.uid;if(!uid)throw new Error('Sign in again.');
    const ref=draft.id?doc(db,'memberSystems',draft.id):doc(collection(db,'memberSystems'));
    await runTransaction(db,async tx=>{
     if(auth.currentUser?.uid!==uid)throw new Error('Account changed.');
-    if(draft.id){const s=await tx.get(ref);if(!s.exists()||s.data().memberId!==memberId||!sameTimestamp(s.data().updatedAt,draft.updatedAt))throw new Error('System changed. Cancel and reopen it.');}
+    if(draft.id){phase='reading the existing system';const s=await tx.get(ref);if(!s.exists()||s.data().memberId!==memberId||!sameTimestamp(s.data().updatedAt,draft.updatedAt))throw new Error('System changed. Cancel and reopen it.');}
     // Validate existing components against current inventory, including owner
     // and quantities, before performing any writes.
     for(const [id,q] of Object.entries(data.components)){
      if(staged[id]){if(staged[id].quantity<q)throw new Error('A new component has insufficient quantity.');continue;}
-     const s=await tx.get(doc(db,'memberEquipment',id));
+     phase='reading linked equipment';const s=await tx.get(doc(db,'memberEquipment',id));
      if(!s.exists()||s.data().memberId!==memberId||s.data().quantity<q)throw new Error('A linked component is missing or has insufficient quantity. Update the system.');
     }
     let capRef=null,confirmed=null;
     if(confirm){
-     capRef=doc(db,'memberCapabilities',memberId);
+     phase='reading member capabilities';capRef=doc(db,'memberCapabilities',memberId);
      const snap=await tx.get(capRef);
      confirmed=mergeConfirmedCapabilities(snap.data()?.capabilities,selected,confirmIds,options);
     }
+    phase='committing the system'+(Object.keys(staged).length?' and new equipment':'')+(confirm?' and capabilities':'');
     for(const [id,g] of Object.entries(staged))if(Object.hasOwn(data.components,id)){
      const {confirmLinked,...record}=g;
      tx.set(doc(db,'memberEquipment',id),{...record,memberId,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
@@ -329,7 +341,7 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
     else tx.set(ref,{...data,memberId,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
    });
    setDraft(null);setStaged({});setNotice(confirm?'System, equipment and confirmed capabilities saved.':'Communications system saved.');
-  }catch(e){setError(e.message||'Unable to save system.');}finally{lock.current=false;setBusy(false);if(confirm)onCapabilityMutation?.(false);}
+  }catch(e){setError(e.code==='permission-denied'?'Firestore denied access while '+phase+'. System: '+Object.keys(data.components).length+' equipment, '+Object.keys(data.remoteHeads).length+' accessories, '+data.connections.length+' connections, '+Object.keys(data.diagramPositions).length+' positions. No changes saved. If this persists with the updated rules, report these details.':e.message||'Unable to save system.');}finally{lock.current=false;setBusy(false);if(confirm)onCapabilityMutation?.(false);}
  }
  async function toggleAvailability(s,value){
   if(lock.current||!canEdit||draft||deleting)return;
@@ -369,11 +381,11 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
    </>}
   </div>
   {state.error||equipment.error?<p role="alert">Unable to load systems or equipment: {state.error||equipment.error}</p>:!canEdit?<p>Loading systems…</p>:<>
-   {equipmentEdit&&<div className="pact-system-workspace"><EquipmentForm draft={equipmentEdit} setDraft={setEquipmentEdit} groups={groups} selected={selected} canConfirm={canConfirm} busy={busy} error={equipmentEditError} onSave={saveGear} onCancel={()=>{setEquipmentEdit(null);setEquipmentEditError('');}}/></div>}
+   {equipmentEdit&&<EquipmentEditorDialog title="Edit Equipment" busy={busy} onClose={()=>{setEquipmentEdit(null);setEquipmentEditError('');}}><EquipmentForm draft={equipmentEdit} setDraft={setEquipmentEdit} groups={groups} selected={selected} canConfirm={canConfirm} busy={busy} error={equipmentEditError} onSave={saveGear} onCancel={()=>{setEquipmentEdit(null);setEquipmentEditError('');}}/></EquipmentEditorDialog>}
    {draft&&<div className="pact-system-workspace">
     <div className="pact-system-workspace-heading"><div><h3>{draft.id?draft.name||'Edit system':'New communications system'}</h3><small>{draft.id?'Editing system':'Build a communications system'}</small></div><button type="button" className="button button--secondary button--sm" disabled={busy} onClick={()=>{setDraft(null);setNewGear(null);setStaged({});setError('');}}>Cancel</button></div>
     <form onSubmit={save} noValidate>
-     <SystemDiagramDesigner key={(draft.id||'new')+':'+designerRevision} initialConnection={initialConnection} components={draft.components} remoteHeads={draft.remoteHeads} rows={editingRows} connections={draft.connections} positions={draft.diagramPositions} onConnectionsChange={v=>change('connections',v)} onPositionsChange={v=>change('diagramPositions',v)} disabled={busy||!!newGear} onAddEquipment={openEquipmentPicker} onEditEquipment={openComponent}/>
+     <SystemDiagramDesigner key={(draft.id||'new')+':'+designerRevision} initialConnection={initialConnection} components={componentPreview.components} remoteHeads={componentPreview.remoteHeads} rows={editingRows} connections={componentPreview.connections} positions={componentPreview.diagramPositions} onConnectionsChange={v=>change('connections',v)} onPositionsChange={v=>change('diagramPositions',v)} disabled={busy||!!newGear||!!componentId} onAddEquipment={openEquipmentPicker} onEditEquipment={openComponent}/>
      <details className="pact-system-editor-details" open={detailsOpen} onToggle={e=>setDetailsOpen(e.currentTarget.open)}>
       <summary>System Details</summary>
       <div className="pact-system-editor-panel">
@@ -397,8 +409,9 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
     {pickerOpen&&<SystemEquipmentDialog title="Add Equipment" onClose={closeEquipmentWindow}>
      {newGear?<EquipmentForm draft={newGear} setDraft={setNewGear} groups={groups} selected={selected} canConfirm={canConfirm} busy={busy} error={gearError} onSave={stage} onCancel={()=>{setNewGear(null);setGearError('');}} saveLabel="Add Component"/>:<>
       <div className="pact-system-picker-toolbar"><label>Find equipment<input type="search" value={pick} placeholder="Search your equipment…" onChange={e=>setPick(e.target.value)}/></label><button type="button" className="button button--secondary button--sm" disabled={busy||graphCount(draft)>=MAX_COMPONENTS} onClick={()=>{setNewGear(blankEquipment());setGearError('');}}>+ New Equipment</button></div>
-      <div className="pact-kit-picker-list">{equipment.rows.filter(r=>!Object.hasOwn(draft.components,r.id)&&[equipmentName(r),r.type,r.category].join(' ').toLowerCase().includes(pick.trim().toLowerCase())).map(r=><div className="pact-system-component" key={r.id}><div><strong>{equipmentName(r)}</strong><small>{r.type} · Qty {r.quantity}{r.available?'':' · Not available'}</small></div><button type="button" className="button button--secondary button--sm" disabled={busy||graphCount(draft)>=MAX_COMPONENTS} onClick={()=>{add(r.id);setError('');}}>Add</button></div>)}
+      <div className="pact-kit-picker-list">{equipment.rows.filter(r=>!Object.hasOwn(draft.components,r.id)&&[equipmentName(r),r.type,r.category].join(' ').toLowerCase().includes(pick.trim().toLowerCase())).map(r=><div className="pact-system-component" key={r.id}><div><strong>{equipmentName(r)}</strong><small>{r.type} · Qty {r.quantity}{r.available?'':' · Not available'}</small></div><button type="button" className="button button--secondary button--sm" disabled={busy||graphCount(draft)>=MAX_COMPONENTS} onClick={()=>add(r.id,r)}>Add</button></div>)}
       {!equipment.rows.some(r=>!Object.hasOwn(draft.components,r.id)&&[equipmentName(r),r.type,r.category].join(' ').toLowerCase().includes(pick.trim().toLowerCase()))&&<p>No matching unlinked equipment. Add new equipment if needed.</p>}</div>
+      {gearError&&<small role="alert">{gearError}</small>}
       {Object.keys(staged).length>0&&<small>New equipment is added to your inventory when the system is saved.</small>}
       <div className="pact-system-modal-footer"><small>{graphCount(draft)} / {MAX_COMPONENTS} diagram components</small><button type="button" className="button button--primary button--sm" onClick={closeEquipmentWindow}>Done</button></div>
      </>}
@@ -407,17 +420,23 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
      <div className="pact-system-component-editor"><strong>{componentRow?equipmentName(componentRow):'Missing or removed equipment'}</strong><small>{componentRow?.type||'Remove or replace this component'}{componentRow?' · '+componentRow.quantity+' owned':''}</small>
       <label>Quantity in this system<input type="number" min="1" max={Math.min(componentRow?.quantity||99,99)} step="1" value={componentQty} disabled={busy} onChange={e=>{setComponentQty(e.target.value);setComponentError('');}}/></label>
       {(canUseRemoteHead(componentRow)||hadHead)&&<label className="pact-equipment-check"><input type="checkbox" checked={remoteHeadChecked} disabled={busy} onChange={e=>{setRemoteHeadChecked(e.target.checked);setComponentError('');}}/>Use remote control head</label>}
-      {remoteHeadChecked&&Number(componentQty)!==1&&<small role="alert">A remote head requires a quantity of one radio.</small>}
+      {(canUseSpeakerMic(componentRow)||hadMic)&&<label className="pact-equipment-check"><input type="checkbox" checked={speakerMicChecked} disabled={busy} onChange={e=>{setSpeakerMicChecked(e.target.checked);setComponentError('');}}/>Use speaker / microphone</label>}
+      {remoteHeadChecked&&speakerMicChecked&&<label>Microphone connection<select value={micTarget} disabled={busy} onChange={e=>{setMicTarget(e.target.value);setMicTargetEdited(true);setComponentError('');}}><option value="head">Remote control head</option><option value="body">Radio body</option></select></label>}
+      {remoteHeadChecked&&speakerMicChecked&&micTargetEdited&&hadMic&&<small>Changing the connection moves the audio link. Connector details must be set again for the new link.</small>}
+      {canUseSpeakerMic(componentRow)&&(remoteHeadChecked!==(componentRow.hasRemoteHead===true&&canUseRemoteHead(componentRow))||speakerMicChecked!==(componentRow.hasSpeakerMic===true)||(remoteHeadChecked&&speakerMicChecked&&micTarget!==speakerMicTarget(componentRow)))&&<button type="button" disabled={busy} className="button button--secondary button--sm" onClick={()=>{setRemoteHeadChecked(componentRow.hasRemoteHead===true&&canUseRemoteHead(componentRow));setSpeakerMicChecked(componentRow.hasSpeakerMic===true);setMicTarget(speakerMicTarget(componentRow));setMicTargetEdited(true);setComponentError('');}}>Use equipment settings</button>}
+      {(remoteHeadChecked||speakerMicChecked)&&Number(componentQty)!==1&&<small role="alert">Radio accessories require a quantity of one radio.</small>}
+      {previewIssue&&Number(componentQty)===1&&<small role="alert">{previewIssue}</small>}
+      {hadMic&&!speakerMicChecked&&<small role="status">Selecting Done removes the speaker microphone and its connections.</small>}
       {hadHead&&!remoteHeadChecked&&<small role="status">Selecting Done removes the head and its accessory connections. Other equipment stays in the system.</small>}
       {componentError&&<small role="alert">{componentError}</small>}
      </div>
-     {confirmUnlink?<div className="pact-system-unlink-confirm"><p>{hadHead?'Unlink this radio, its remote head, and their connections from the system?':'Unlink this component and its connections from the system?'} Your existing inventory will not be deleted.</p><div className="pact-equipment-actions"><button type="button" className="button button--danger button--sm" disabled={busy} onClick={removeSelectedComponent}>Unlink Component</button><button type="button" className="button button--secondary button--sm" onClick={()=>setConfirmUnlink(false)}>Cancel</button></div></div>:
-      <div className="pact-system-modal-footer"><button type="button" className="button button--danger button--outline button--sm" disabled={busy} onClick={()=>setConfirmUnlink(true)}>{hadHead?'Unlink Radio':'Unlink'}</button><button type="button" className="button button--primary button--sm" disabled={busy||!Number.isInteger(Number(componentQty))||Number(componentQty)<1||Number(componentQty)>Math.min(componentRow?.quantity||99,99)||remoteHeadChecked&&Number(componentQty)!==1} onClick={applyComponentQuantity}>Done</button></div>}
+     {confirmUnlink?<div className="pact-system-unlink-confirm"><p>{hadHead||hadMic?'Unlink this radio, its diagram-only accessories, and their connections from the system?':'Unlink this component and its connections from the system?'} Your existing inventory will not be deleted.</p><div className="pact-equipment-actions"><button type="button" className="button button--danger button--sm" disabled={busy} onClick={removeSelectedComponent}>Unlink Component</button><button type="button" className="button button--secondary button--sm" onClick={()=>setConfirmUnlink(false)}>Cancel</button></div></div>:
+      <div className="pact-system-modal-footer"><button type="button" className="button button--danger button--outline button--sm" disabled={busy} onClick={()=>setConfirmUnlink(true)}>{hadHead||hadMic?'Unlink Radio':'Unlink'}</button><button type="button" className="button button--primary button--sm" disabled={busy||!Number.isInteger(Number(componentQty))||Number(componentQty)<1||Number(componentQty)>Math.min(componentRow?.quantity||99,99)||(remoteHeadChecked||speakerMicChecked)&&Number(componentQty)!==1} onClick={applyComponentQuantity}>Done</button></div>}
     </SystemEquipmentDialog>}
 
    </div>}
-   {!results.length&&!draft&&!equipmentEdit&&<p>No communications systems reported.</p>}
-   {!draft&&!equipmentEdit&&results.map(s=><article key={s.id} className="pact-equipment-row pact-system-compact-card">
+   {!results.length&&!draft&&<p>No communications systems reported.</p>}
+   {!draft&&results.map(s=><article key={s.id} className="pact-equipment-row pact-system-compact-card">
     <div className="pact-system-card-header">
     <button type="button" className="pact-system-card-toggle" aria-expanded={!collapsed[s.id]||deleting?.id===s.id} onClick={()=>setCollapsed(old=>({...old,[s.id]:!old[s.id]}))}>
      <span className="pact-system-card-name"><strong>{s.name}</strong><small>{s.type}{s.portability==='Other / not specified'?'':' · '+s.portability} · {s.componentsResolved.length} {s.componentsResolved.length===1?'component':'components'}</small></span><Status s={s} presentation={presentations.get(s.id)}/><span className={'pact-member-chevron'+(!collapsed[s.id]?' pact-member-chevron-open':'')} aria-hidden="true"/>

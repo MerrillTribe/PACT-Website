@@ -1,0 +1,33 @@
+
+/* Root portal makes the dialog independent of dashboard/card overflow. */
+.pact-equipment-modal-portal { position:relative; z-index:10000; }
+.pact-equipment-modal-portal.pact-equipment-modal-fallback {
+ position:fixed; inset:0; z-index:2147483646; background:rgba(0,0,0,.42);
+}
+dialog.pact-inventory-editor-dialog.pact-inventory-editor-v2 {
+ position:fixed !important; inset:0 !important; margin:auto !important;
+ box-sizing:border-box; width:min(760px,94vw); max-width:94vw;
+ max-height:90vh; max-height:90dvh; height:max-content;
+ padding:0; overflow:auto; overscroll-behavior:contain;
+ border:1px solid var(--ifm-color-emphasis-300); border-radius:14px;
+ background:#fff !important; color:var(--ifm-font-color-base);
+ box-shadow:0 16px 60px rgba(0,0,0,.22);
+}
+dialog.pact-inventory-editor-dialog.pact-inventory-editor-v2[open] {display:block !important;visibility:visible !important;opacity:1 !important;}
+[data-theme="dark"] dialog.pact-inventory-editor-dialog.pact-inventory-editor-v2 {background:#1b1b1d !important;}
+dialog.pact-inventory-editor-dialog::backdrop {background:rgba(0,0,0,.42);}
+.pact-inventory-editor-heading {
+ position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;
+ gap:1rem;padding:1rem 1.25rem;background:inherit;border-bottom:1px solid var(--ifm-color-emphasis-200);
+}
+.pact-inventory-editor-heading h3 {margin:0;}
+.pact-inventory-editor-heading button {font-size:1.25rem;line-height:1;}
+.pact-inventory-editor-v2 .pact-equipment-form {border:0;padding:1rem 1.25rem 0;margin:0;background:transparent;}
+.pact-inventory-editor-v2 .pact-equipment-form>h3 {display:none;}
+.pact-inventory-editor-v2 .pact-equipment-form>.pact-equipment-actions {
+ position:sticky;bottom:0;z-index:2;display:flex;justify-content:flex-end;flex-wrap:wrap;gap:.5rem;
+ padding:.8rem 1.25rem;margin:1rem -1.25rem 0;
+ background:#fff;border-top:1px solid var(--ifm-color-emphasis-200);
+}
+[data-theme="dark"] .pact-inventory-editor-v2 .pact-equipment-form>.pact-equipment-actions {background:#1b1b1d;}
+.pact-inventory-editor-v2 .pact-equipment-form>[role="alert"] {color:var(--ifm-color-danger-dark);font-weight:600;}

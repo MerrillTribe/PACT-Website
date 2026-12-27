@@ -1,10 +1,13 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
 import {collection,doc,query,where,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {auth,db} from '../lib/pactFirebase';
 import {sharedSnapshot} from '../lib/pactSharedSnapshot';
 import {districtName,DISTRICT_NAMES} from '../lib/pactDistricts';
-import {categories,blankEquipment,normalizeEquipment,equipmentError,equipmentName,linkedEquipment,suggestedCapabilities,mergeConfirmedCapabilities} from './equipmentModel.mjs';
+import {categories,supportsRemoteHead,speakerMicTarget,blankEquipment,normalizeEquipment,equipmentError,equipmentName,linkedEquipment,suggestedCapabilities,mergeConfirmedCapabilities} from './equipmentModel.mjs';
 import './MemberEquipment.css';
+import './EquipmentEditorDialog.css';
+import {syncEquipmentRadioParts} from './systemRemoteHeads.mjs';
 import {useInventoryReviews,reviewLabel} from './InventoryReview';
 
 export function useEquipment(memberId,team=false){
@@ -25,13 +28,77 @@ function LinkedLabels({ids,options,confirmed}){
  return names.length?<div className="pact-equipment-chips">{names.map(([id,label])=><span key={id} title={confirmed?.includes(id)?'Reported capability':'Equipment association only'}>{label}{confirmed&&!confirmed.includes(id)&&<small> · not selected</small>}</span>)}</div>:<span className="pact-equipment-muted">None linked</span>;
 }
 function Availability({value}){return <span className={'pact-equipment-availability'+(value?' pact-equipment-available':'')}>{value?'Available':'Not available'}</span>;}
+export function EquipmentEditorDialog({title,busy,onClose,children}){
+ const ref=useRef(null),hostRef=useRef(null),heading=React.useId();
+ useEffect(()=>{
+  const dialog=ref.current,host=hostRef.current,previous=document.activeElement;
+  if(!dialog||!host)return;
+  const overflow=document.body.style.overflow;
+  document.body.style.overflow='hidden';
+  try{
+   if(typeof dialog.showModal!=='function')throw new Error('Modal API unavailable');
+   dialog.showModal();
+  }catch(_){
+   // Fallback for browsers that cannot enter the native modal top layer.
+   host.classList.add('pact-equipment-modal-fallback');
+   dialog.setAttribute('open','');
+   dialog.focus({preventScroll:true});
+  }
+  return ()=>{
+   if(dialog.open&&typeof dialog.close==='function')dialog.close();
+   document.body.style.overflow=overflow;
+   if(previous?.isConnected)requestAnimationFrame(()=>{if(previous.isConnected)previous.focus?.({preventScroll:true});});
+  };
+ },[]);
+ function keyDown(e){
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!busy)onClose();return;}
+  if(e.key!=='Tab')return;
+  const items=[...ref.current.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,a[href],[tabindex="0"]')].filter(el=>!el.matches(':disabled')&&el.getClientRects().length);
+  const first=items[0],last=items[items.length-1];
+  if(!first){e.preventDefault();return;}
+  if(e.shiftKey&&(document.activeElement===first||document.activeElement===ref.current)){e.preventDefault();last.focus();}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+ }
+ if(typeof document==='undefined')return null;
+ return createPortal(<div ref={hostRef} className="pact-equipment-modal-portal">
+  <dialog ref={ref} className="pact-inventory-editor-dialog pact-inventory-editor-v2" aria-labelledby={heading} aria-modal="true" onKeyDown={keyDown} onCancel={e=>{e.preventDefault();if(!busy)onClose();}} tabIndex={-1}>
+   <header className="pact-inventory-editor-heading"><h3 id={heading}>{title}</h3><button type="button" className="button button--secondary button--sm" aria-label="Close equipment editor" disabled={busy} onClick={onClose}>×</button></header>
+   {children}
+  </dialog>
+ </div>,document.body);
+}
+// Read every affected document before any transaction writes. Do not replace
+// whole system records or change ownership, inventory counts or unrelated links.
+export async function planLinkedRadioUpdates(tx,systems,memberId,id,data,previousRow){
+ if(!id||![data.hasRemoteHead,data.hasSpeakerMic,previousRow?.hasRemoteHead,previousRow?.hasSpeakerMic].some(v=>v===true))return {updates:[],skipped:0};
+ if(!systems?.ready||systems.error)throw new Error('Wait for linked systems to load, then try again.');
+ const updates=[];let skipped=0;
+ for(const system of (systems.rows||[]).filter(s=>s.memberId===memberId&&Object.hasOwn(s.components||{},id))){
+  const ref=doc(db,'memberSystems',system.id),snap=await tx.get(ref);
+  if(!snap.exists())continue;
+  const current=snap.data();
+  if(current.memberId!==memberId)throw new Error('System ownership changed. Reopen the editor.');
+  const result=syncEquipmentRadioParts(current,id,data,previousRow);
+  if(result.issue)throw new Error((current.name||'Linked system')+': '+result.issue);
+  if(result.skipped)skipped++;
+  if(result.changed){
+   const {remoteHeads,connections,diagramPositions}=result.system;
+   updates.push({ref,data:{remoteHeads,connections,diagramPositions}});
+  }
+ }
+ return {updates,skipped};
+}
+export function radioSyncNotice(plan){
+ return (plan.updates.length?' Updated '+plan.updates.length+' linked system'+(plan.updates.length===1?'':'s')+'.':'')+
+  (plan.skipped?' Accessories were not added to '+plan.skipped+' system'+(plan.skipped===1?'':'s')+' using more than one of this radio.':'');
+}
 export function EquipmentForm({draft,setDraft,groups,selected,busy,error,onSave,onCancel,saveLabel='Save Equipment',canConfirm=false}){
  const category=categories[draft.category];
  const options=groups.flatMap(([,items])=>items);
  const suggestions=suggestedCapabilities(draft,options);
  const linked=options.filter(([id])=>draft.capabilities.includes(id));
  const newLinks=linked.filter(([id])=>!selected.includes(id));
- function change(k,v){setDraft(old=>({...old,[k]:v,...(k==='category'?{type:categories[v].types[0]}:{}),...(['category','type','capabilities'].includes(k)?{confirmLinked:false}:{})}));}
+ function change(k,v){setDraft(old=>{const next={...old,[k]:v,...(k==='category'?{type:categories[v].types[0]}:{}),...(['category','type','capabilities'].includes(k)?{confirmLinked:false}:{})};if(!supportsRemoteHead(next.category,next.type))next.hasRemoteHead=false;if(next.category!=='radio')next.hasSpeakerMic=false;return next;});}
  function toggle(id){change('capabilities',draft.capabilities.includes(id)?draft.capabilities.filter(x=>x!==id):[...draft.capabilities,id]);}
  return <form onSubmit={onSave} className="pact-equipment-form">
   <h3>{draft.id?'Edit equipment':'Add equipment'}</h3>
@@ -43,6 +110,13 @@ export function EquipmentForm({draft,setDraft,groups,selected,busy,error,onSave,
    <label>Quantity<input type="number" min="1" max="99" required value={draft.quantity} onChange={e=>change('quantity',e.target.value)}/></label>
    <label className="pact-equipment-check"><input type="checkbox" checked={draft.available} onChange={e=>change('available',e.target.checked)}/>Available for deployment</label>
   </fieldset>
+  {/* Radio accessory defaults */}
+  {draft.category==='radio'&&<fieldset disabled={busy} className="pact-equipment-fields">
+   {supportsRemoteHead(draft.category,draft.type)&&<label className="pact-equipment-check"><input type="checkbox" checked={draft.hasRemoteHead===true} onChange={e=>change('hasRemoteHead',e.target.checked)}/>Remote control head</label>}
+   <label className="pact-equipment-check"><input type="checkbox" checked={draft.hasSpeakerMic===true} onChange={e=>change('hasSpeakerMic',e.target.checked)}/>Speaker / microphone</label>
+   {supportsRemoteHead(draft.category,draft.type)&&draft.hasRemoteHead===true&&draft.hasSpeakerMic===true&&<label className="pact-equipment-wide">Microphone connection<select value={speakerMicTarget(draft)} onChange={e=>change('speakerMicTarget',e.target.value)}><option value="head">Remote control head</option><option value="body">Radio body</option></select></label>}
+   <small className="pact-equipment-wide">Saving adds selected accessories to linked systems. Changing the microphone connection moves its audio link. Clearing a previously selected accessory removes it and its connections.</small>
+  </fieldset>}
   {suggestions.length>0&&<div className="pact-quick-suggestions"><strong>Suggested equipment capabilities</strong>
    <small>Select only the capabilities this equipment supports.</small>
    <div className="pact-equipment-chips">{suggestions.map(([id,label])=><button className="pact-suggestion-chip" key={id} type="button" disabled={busy} aria-pressed={draft.capabilities.includes(id)} onClick={()=>toggle(id)}>{draft.capabilities.includes(id)?'✓ ':''}{label}</button>)}</div>
@@ -92,7 +166,7 @@ export default function MemberEquipment({memberId,state,systems,groups,options,s
   try{
    const uid=auth.currentUser?.uid;if(!uid)throw new Error('Sign in again.');
    const ref=draft.id?doc(db,'memberEquipment',draft.id):doc(collection(db,'memberEquipment'));
-   await runTransaction(db,async tx=>{
+   const plan=await runTransaction(db,async tx=>{
     if(auth.currentUser?.uid!==uid)throw new Error('Account changed.');
     let confirmed=null,capRef=null;
     if(draft.id){
@@ -104,12 +178,15 @@ export default function MemberEquipment({memberId,state,systems,groups,options,s
      const snap=await tx.get(capRef);
      confirmed=mergeConfirmedCapabilities(snap.data()?.capabilities,selected,data.capabilities,options);
     }
+    const plan=await planLinkedRadioUpdates(tx,systems,memberId,draft.id,data,draft);
     if(draft.id)tx.update(ref,{...data,updatedAt:serverTimestamp()});
     else tx.set(ref,{...data,memberId,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
     if(confirmed)tx.set(capRef,{capabilities:confirmed,reviewedAt:serverTimestamp()});
+    for(const update of plan.updates)tx.update(update.ref,{...update.data,updatedAt:serverTimestamp()});
+    return plan;
    });
-   setDraft(null);setNotice(confirm?'Equipment and confirmed capabilities saved.':'Equipment saved.');
-  }catch(e){setError(e.message||'Unable to save equipment.');}finally{lock.current=false;setBusy(false);if(confirm)onCapabilityMutation?.(false);}
+   setDraft(null);setNotice((confirm?'Equipment and confirmed capabilities saved.':'Equipment saved.')+radioSyncNotice(plan));
+  }catch(e){setError(e.code==='permission-denied'?'Firestore refused the equipment or linked-system update. Verify the integrated radio accessories rules are published in the correct Firebase project. No changes were saved.':e.message||'Unable to save equipment.');}finally{lock.current=false;setBusy(false);if(confirm)onCapabilityMutation?.(false);}
  }
  async function remove(row){
   if(lock.current||!state.ready)return;
@@ -129,7 +206,7 @@ export default function MemberEquipment({memberId,state,systems,groups,options,s
   <div className={inventoryReview?"pact-workspace-viewbar pact-equipment-inventory-toolbar":"pact-workspace-viewbar"}>{navigation}<div className="pact-workspace-context-actions"><button type="button" className="button button--primary button--sm" disabled={!state.ready||!!state.error||busy||!!draft||!!deleting} onClick={()=>start()}>Add Equipment</button></div>{inventoryReview}</div>
   {state.error?<p role="alert">Equipment unavailable: {state.error}</p>:!state.ready?<p>Loading equipment…</p>:<>
     
-    {draft&&<EquipmentForm draft={draft} setDraft={setDraft} groups={groups} selected={selected} canConfirm={canConfirm} busy={busy} error={error} onSave={save} onCancel={()=>{setDraft(null);setError('');}}/>}
+    {draft&&<EquipmentEditorDialog title={draft.id?"Edit Equipment":"Add Equipment"} busy={busy} onClose={()=>{setDraft(null);setError('');}}><EquipmentForm draft={draft} setDraft={setDraft} groups={groups} selected={selected} canConfirm={canConfirm} busy={busy} error={error} onSave={save} onCancel={()=>{setDraft(null);setError('');}}/></EquipmentEditorDialog>}
     {!state.rows.length&&!draft?<p>No equipment reported.</p>:Object.entries(categories).map(([id,c])=>{
      const rows=state.rows.filter(r=>r.category===id);if(!rows.length)return null;
      return <details key={id} className="pact-equipment-category pact-equipment-category-fold" open={state.rows.length===1||undefined}><summary><span className="pact-member-category-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={({radio:'M4 9h16v11H4z M7 9V3 M7 13h6 M7 16h4 M16 13h1v3h-1z',antenna:'M12 3v18 M7 8l5 5 5-5 M7 21h10',power:'M13 2 4 13h7l-1 9 10-12h-7z',digital:'M4 8h16M16 4l4 4-4 4 M20 16H4m4-4-4 4 4 4',computing:'M4 4h16v12H4z M2 20h20',networking:'M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4 M6 16v-4h12v4',accessories:'M6 3v6 M10 3v6 M4 9h8v4a4 4 0 0 1-8 0z M8 17v4h10',support:'M3 8h18v12H3z M8 8V4h8v4 M3 13h18',other:'M12 3l9 9-9 9-9-9z'})[id]||'M12 3l9 9-9 9-9-9z'}/></svg></span><strong>{c.label}</strong><small>{rows.reduce((sum,r)=>sum+r.quantity,0)} {rows.reduce((sum,r)=>sum+r.quantity,0)===1?"item":"items"}</small></summary>{rows.map(r=><article key={r.id} className="pact-equipment-row">

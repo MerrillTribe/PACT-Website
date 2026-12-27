@@ -10,11 +10,15 @@ export const categories={
   other:{label:'Other equipment',types:['Other'],spec:'Relevant specifications'},
   support:{label:'Supporting equipment',types:['Communications kit','Portable shelter','Cable / accessory kit','Other'],spec:'Contents or relevant specifications'},
 };
-export const blankEquipment=()=>({category:'radio',type:'Handheld radio',manufacturer:'',model:'',quantity:1,specifications:'',available:false,capabilities:[],notes:''});
+export const supportsRemoteHead=(category,type)=>category==='radio'&&['Mobile radio','Base station','HF transceiver','Radio body'].includes(type);
+// Old radio records did not have an attachment preference. Preserve the
+// original head-first behavior for radios that support a separate head.
+export const speakerMicTarget=row=>supportsRemoteHead(row?.category,row?.type)&&row?.speakerMicTarget!=='body'?'head':'body';
+export const blankEquipment=()=>({category:'radio',type:'Handheld radio',manufacturer:'',model:'',quantity:1,specifications:'',available:false,hasRemoteHead:false,hasSpeakerMic:false,capabilities:[],notes:''});
 export function normalizeEquipment(d,options){
  const allowed=new Set(options.map(([id])=>id));
  const str=k=>String(d[k]??'').trim();
- return {category:str('category'),type:str('type'),manufacturer:str('manufacturer'),model:str('model'),quantity:Number(d.quantity),specifications:str('specifications'),available:d.available===true,capabilities:[...new Set((d.capabilities||[]).filter(id=>allowed.has(id)))],notes:str('notes')};
+ return {category:str('category'),type:str('type'),manufacturer:str('manufacturer'),model:str('model'),quantity:Number(d.quantity),specifications:str('specifications'),available:d.available===true,hasRemoteHead:supportsRemoteHead(str('category'),str('type'))&&d.hasRemoteHead===true,hasSpeakerMic:str('category')==='radio'&&d.hasSpeakerMic===true,speakerMicTarget:speakerMicTarget({category:str('category'),type:str('type'),speakerMicTarget:d.speakerMicTarget}),capabilities:[...new Set((d.capabilities||[]).filter(id=>allowed.has(id)))],notes:str('notes')};
 }
 export function equipmentError(d){
  if(!Object.hasOwn(categories,d.category)||!categories[d.category].types.includes(d.type))return 'Select a valid equipment category and type.';
