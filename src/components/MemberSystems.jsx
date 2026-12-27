@@ -8,9 +8,12 @@ import {blankEquipment,normalizeEquipment,equipmentError,equipmentName,mergeConf
 import {blankSystem,systemTypes,portabilityOptions,MAX_COMPONENTS,normalizeSystem,systemError,evaluateSystems} from './systemsModel.mjs';
 import './MemberSystems.css';
 import {describeSystem} from './systemsPresentation.mjs';
-import {SavedSchematic,SystemDiagramDesigner,DiagramLegend} from './SystemDiagramDesigner';
+import {SavedSchematic,SystemDiagramDesigner} from './SystemDiagramDesigner';
 import {normalizeDiagramPositions} from './diagramLayout.mjs';
-import {normalizeConnections,removeComponentConnections} from './systemConnections.mjs';
+import {headId,canUseRemoteHead,normalizeRemoteHeads,graphComponents,graphCount,expandRemoteHeadNodes,headChangeError,updateRemoteHead,unlinkRadioOrEquipment} from './systemRemoteHeads.mjs';
+import {CONNECTION_BADGES} from './diagramBadges.mjs';
+import {buildRelationshipForest,relationshipConnectorChain,relationshipRailStack,RELATION_COLORS,wirelessRelation} from './systemRelationshipTree.mjs';
+import {normalizeConnections,connectionDescription,connectorLocationLabel,cableConfiguration,cableConfigurationLabel} from './systemConnections.mjs';
 
 export function useSystems(memberId,team=false){
  const [state,setState]=useState({ready:false,error:'',rows:[]});
@@ -25,10 +28,16 @@ export function useSystems(memberId,team=false){
  },[memberId,team]);
  return state;
 }
-function Status({s}){
- const label=!s.complete?'Incomplete':!s.componentAvailable?'Component unavailable':!s.available?'Not available':s.conflicts.length?'Shared equipment conflict':'Reported available';
+function Status({s,presentation}){
+ const count=presentation?.components.filter(c=>c.tone==='available').length;
+ const total=presentation?.components.length;
+ const componentCount=presentation&&total>0?count+' of '+total+' '+(total===1?'component':'components')+' available':null;
+ const label=!s.complete?'Incomplete':!s.componentAvailable?(componentCount||'Component unavailable'):!s.available?'Not available':s.conflicts.length?'Shared equipment conflict':(componentCount||'Reported available');
  return <span className={'pact-equipment-availability'+(s.individuallyAvailable&&!s.conflicts.length?' pact-equipment-available':s.conflicts.length||!s.complete?' pact-system-warning':'')}>{label}</span>;
 }
+// Display-only cleanup of redundant system information.
+const systemHeaderCapabilities=ids=>ids.filter(id=>id!=='base');
+const showComponentIssue=issue=>!!issue&&String(issue).trim().replace(/\.$/,'').toLowerCase()!=='equipment is not marked available for deployment';
 function CapabilityTags({ids,options,selected}){
  const shown=options.filter(([id])=>ids.includes(id));
  return shown.length?<div className="pact-equipment-chips">{shown.map(([id,label])=><span key={id}>{label}{selected&&!selected.includes(id)&&<small> · not selected</small>}</span>)}</div>:<small>No associated capabilities</small>;
@@ -42,10 +51,10 @@ function ComponentAvailability({component}){
  const c=component;
  return <div className="pact-system-component-content">
   <div className="pact-system-component-top">
-   <div className="pact-system-component-name"><strong>{c.name}</strong><small>{c.type} · Qty {c.quantity??'—'}</small></div>
+   <div className="pact-system-component-name"><strong>{c.name}</strong><small>{c.virtualHead?'Part of radio':c.type+' · Qty '+(c.quantity??'—')}</small></div>
    <span className={'pact-equipment-availability'+(c.tone==='available'?' pact-equipment-available':c.tone==='warning'?' pact-system-warning':'')}>{c.status}</span>
   </div>
-  {c.issue&&<small className="pact-system-component-issue">{c.issue}</small>}
+  {showComponentIssue(c.issue)&&<small className="pact-system-component-issue">{c.issue}</small>}
   {c.shared&&<div className={'pact-system-shared'+(c.conflict?' pact-system-shared-conflict':'')}>
    <strong>{c.conflict?'Shared equipment conflict':'Shared equipment'}</strong>
    <small>Also linked to: {c.otherSystems.length?c.otherSystems.join(', '):'another system'}</small>
@@ -53,8 +62,16 @@ function ComponentAvailability({component}){
   </div>}
  </div>;
 }
-function SystemReadinessExplanation({presentation}){
- const {reasons,conflicts}=presentation;
+// Presentation only: the availability model and saved records are unchanged.
+function supplementalReadinessReason(reason){
+ const text=String(reason).trim();
+ // Routine availability is already shown on the card, per component and checkbox.
+ return !/(?:^|:\s*)equipment is not marked available for deployment\.?$/i.test(text)
+  && !/^this system is not marked available for deployment\.?\s*(?:edit the system to change this setting\.?)?$/i.test(text);
+}
+function SystemReadinessExplanation({presentation,compact=false}){
+ const reasons=compact?presentation.reasons.filter(supplementalReadinessReason):presentation.reasons;
+ const {conflicts}=presentation;
  if(!reasons.length&&!conflicts.length)return null;
  if(reasons.length===1&&!conflicts.length&&reasons[0].startsWith('This system is not marked'))return <p className="pact-system-inline-status">System availability is turned off.</p>;
  return <div className="pact-system-readiness-note">
@@ -62,36 +79,40 @@ function SystemReadinessExplanation({presentation}){
   {conflicts.length>0&&<><strong>Simultaneous deployment conflict</strong><ul>{conflicts.map((reason,i)=><li key={i}>{reason}</li>)}</ul><small>Each system may be usable on its own. Resolve shared equipment before deploying them together.</small></>}
  </div>;
 }
-function CompactReadiness({presentation,system}){
- const {components,reasons,conflicts}=presentation;
- const problems=components.filter(c=>c.issue);
- const messages=[...problems.map(c=>c.name+' — '+c.status.toLowerCase())];
- if(!system.complete&&!problems.length)messages.push('Incomplete component list');
- if(!system.available)messages.push('System availability is turned off');
- if(conflicts.length)messages.push('Shared equipment conflict');
- if(!messages.length&&(reasons.length||conflicts.length))messages.push('Review system details');
- return messages.length?<p className="pact-system-compact-warning"><span aria-hidden="true">!</span><span>{messages[0]}{messages.length>1?' · +'+(messages.length-1)+' more issues':''}</span></p>:null;
-}
-function SystemDetails({system,presentation,mode,busy,onAvailability,actions}){
+function SystemDetails({system,presentation,mode,busy,onAvailability,actions,diagramControls}){
  const [open,setOpen]=useState(false);
  const panelId="pact-system-details-"+system.id;
- const components=presentation.components,connections=normalizeConnections(system.connections);
+ const components=expandRemoteHeadNodes(presentation.components,normalizeRemoteHeads(system.remoteHeads,system.components));
  const name=id=>components.find(c=>c.id===id)?.name||'Missing equipment';
+ const connections=normalizeConnections(system.connections).filter(c=>
+  c.label||c.notes||c.cableType||c.fromConnector||c.toConnector||
+  c.fromCableConnector||c.toCableConnector||
+  (c.kind!=='Bluetooth'&&c.kind!=='Wireless'&&cableConfiguration(c)!=='legacy'));
+ const hasSetup=system.setupMinutes!=null&&String(system.setupMinutes).trim()!=='';
+ const power=String(system.powerRequirements??'').trim(),notes=String(system.notes??'').trim();
+ const hasInfo=hasSetup||!!power||!!notes;
  return <div className="pact-system-card-details pact-system-unified-footer">
   <div className="pact-system-footer-row">
    <button type="button" className="pact-system-details-toggle" aria-expanded={open} aria-controls={panelId} onClick={()=>setOpen(v=>!v)}><span aria-hidden="true">{open?'▾':'▸'}</span><strong>System Details</strong></button>
+   {diagramControls}
    {actions}
   </div>
   <div id={panelId} hidden={!open} className="pact-system-details-content">
    <label className="pact-equipment-check pact-system-direct-availability"><input type="checkbox" checked={system.available===true} disabled={busy} onChange={e=>onAvailability(system,e.target.checked)}/>Mark system available for deployment</label>
-   <SystemReadinessExplanation presentation={presentation}/>
-   <div className="pact-system-detail-section"><strong>Equipment connections ({connections.length})</strong>
-    {connections.length?<><DiagramLegend connections={connections}/><ul className="pact-system-detail-connections">{connections.map((c,i)=><li key={i}>{name(c.from)} — {name(c.to)}<small>{c.kind}{c.label?' · '+c.label:''}</small></li>)}</ul></>:<p><small>No connections defined. Edit the system to link equipment.</small></p>}
-   </div>
-   {mode==='diagram'&&components.length>0&&<div className="pact-system-detail-section"><strong>Linked equipment ({components.length})</strong>{components.map(c=><div className="pact-system-linked-list-row" key={c.id}><ComponentAvailability component={c}/></div>)}</div>}
-   <div className="pact-system-detail-section"><strong>System information</strong>
-    <dl className="pact-system-detail-meta"><dt>Portability</dt><dd>{system.portability||'Not specified'}</dd><dt>Setup time</dt><dd>{system.setupMinutes!=null&&system.setupMinutes!==''?system.setupMinutes+' minutes':'Not specified'}</dd><dt>Power requirements</dt><dd>{system.powerRequirements||'Not specified'}</dd>{system.notes&&<><dt>Notes</dt><dd>{system.notes}</dd></>}</dl>
-   </div>
+   <SystemReadinessExplanation presentation={presentation} compact/>
+   {hasInfo&&<dl className="pact-system-detail-meta pact-system-supplemental-info">
+    {hasSetup&&<><dt>Setup time</dt><dd>{system.setupMinutes} {Number(system.setupMinutes)===1?'minute':'minutes'}</dd></>}
+    {power&&<><dt>Power requirements</dt><dd>{power}</dd></>}
+    {notes&&<><dt>Notes</dt><dd>{notes}</dd></>}
+   </dl>}
+   {connections.length>0&&<details className="pact-system-extra-connections">
+    <summary>Connection Details ({connections.length})</summary>
+    <ul className="pact-system-detail-connections">{connections.map((c,i)=><li key={i}>
+     <strong>{name(c.from)} — {name(c.to)}</strong>
+     <small>{connectionDescription(c)}</small>
+     {c.notes&&<small>{c.notes}</small>}
+    </li>)}</ul>
+   </details>}
   </div>
  </div>;
 }
@@ -104,6 +125,7 @@ function DiagramInspector({selection,system,components,options,selected,busy,onC
   return <section className="pact-diagram-inspector" aria-label="Connection details">
    <div className="pact-inspector-header"><div><strong>{c.kind}</strong><small>{c.label||'Connection'}</small></div><button type="button" className="pact-inspector-close" aria-label="Close connection details" onClick={onClose}>×</button></div>
    <div className="pact-inspector-endpoints"><button type="button" onClick={()=>onSelect({kind:'equipment',id:c.from})}>{title(c.from)}</button><span aria-hidden="true">—</span><button type="button" onClick={()=>onSelect({kind:'equipment',id:c.to})}>{title(c.to)}</button></div>
+   {(c.fromConnector||c.toConnector||c.fromCableConnector||c.toCableConnector||c.cableConfiguration||c.cableType||c.notes)&&<dl className="pact-system-detail-meta pact-connector-details">{cableConfiguration(c)!=='legacy'&&<><dt>Cable configuration</dt><dd>{cableConfigurationLabel(c)}</dd></>}{c.fromConnector&&<><dt>{title(c.from)} connector</dt><dd>{c.fromConnector} · {connectorLocationLabel(c,'from')}</dd></>}{c.fromCableConnector&&<><dt>{title(c.from)} cable end</dt><dd>{c.fromCableConnector}</dd></>}{c.toCableConnector&&<><dt>{title(c.to)} cable end</dt><dd>{c.toCableConnector}</dd></>}{c.toConnector&&<><dt>{title(c.to)} connector</dt><dd>{c.toConnector} · {connectorLocationLabel(c,'to')}</dd></>}{c.cableType&&<><dt>Cable</dt><dd>{c.cableType}</dd></>}{c.notes&&<><dt>Notes</dt><dd>{c.notes}</dd></>}</dl>}
    <div className="pact-inspector-actions"><button type="button" className="button button--secondary button--sm" disabled={busy} onClick={()=>onConnectionEdit(system,selection.index)}>Edit connection</button></div>
   </section>;
  }
@@ -111,23 +133,86 @@ function DiagramInspector({selection,system,components,options,selected,busy,onC
  const row=system.componentsResolved.find(x=>x.id===c.id)?.equipment;
  const links=connections.filter(x=>x.from===c.id||x.to===c.id);
  return <section className="pact-diagram-inspector" aria-label="Equipment details">
-  <div className="pact-inspector-header"><div><strong>{c.name}</strong><small>{c.type} · {c.quantity??'—'} linked{row?' / '+row.quantity+' owned':''}</small></div><span className={'pact-equipment-availability'+(c.tone==='available'?' pact-equipment-available':' pact-system-warning')}>{c.status}</span><button type="button" className="pact-inspector-close" aria-label="Close equipment details" onClick={onClose}>×</button></div>
-  {c.issue&&<p className="pact-inspector-issue">{c.issue}</p>}
+  <div className="pact-inspector-header"><div><strong>{c.name}</strong><small>{c.virtualHead?'Part of '+(title(c.parentId)):c.type+' · '+(c.quantity??'—')+' linked'+(row?' / '+row.quantity+' owned':'')}</small></div><span className={'pact-equipment-availability'+(c.tone==='available'?' pact-equipment-available':' pact-system-warning')}>{c.status}</span><button type="button" className="pact-inspector-close" aria-label="Close equipment details" onClick={onClose}>×</button></div>
+  {showComponentIssue(c.issue)&&<p className="pact-inspector-issue">{c.issue}</p>}
   {row&&<><div className="pact-inspector-capabilities"><CapabilityTags ids={row.capabilities||[]} options={options} selected={selected}/></div>
    {(row.specifications||row.notes)&&<div className="pact-inspector-notes">{row.specifications&&<p><strong>Specifications: </strong>{row.specifications}</p>}{row.notes&&<p><strong>Notes: </strong>{row.notes}</p>}</div>}</>}
-  {links.length>0&&<div className="pact-inspector-section"><strong>Connected equipment</strong>{links.map((link,i)=>{const id=link.from===c.id?link.to:link.from;return <div className="pact-inspector-link" key={i}><button type="button" onClick={()=>onSelect({kind:'equipment',id})}>{title(id)}</button><small>{link.kind}{link.label?' · '+link.label:''}</small></div>;})}</div>}
+  {links.length>0&&<div className="pact-inspector-section"><strong>Connected equipment</strong>{links.map((link,i)=>{const id=link.from===c.id?link.to:link.from;return <div className="pact-inspector-link" key={i}><button type="button" onClick={()=>onSelect({kind:'equipment',id})}>{title(id)}</button><small>{connectionDescription(link)}</small></div>;})}</div>}
+  {c.virtualHead&&<div className="pact-inspector-section"><button type="button" className="button button--secondary button--sm" onClick={()=>onSelect({kind:'equipment',id:c.parentId})}>View radio</button></div>}
   <div className="pact-inspector-section"><strong>Linked systems</strong><p>{[system.name,...c.otherSystems].join(' · ')}</p>{c.conflict&&<small>{c.required} required across individually available systems · {c.owned} owned</small>}</div>
   {row&&<div className="pact-inspector-actions"><label className="pact-equipment-check"><input type="checkbox" checked={row.available===true} disabled={busy} onChange={e=>onGearAvailability(row,e.target.checked)}/>Equipment available for deployment</label><button type="button" className="button button--secondary button--sm" disabled={busy} onClick={()=>onGearEdit(row)}>Edit equipment</button></div>}
   {feedback?.id===c.id&&<small role={feedback.error?'alert':'status'}>{feedback.text}</small>}
  </section>;
 }
-function MemberSystemComponents({system,presentation,mode,options,selected,busy,onGearEdit,onGearAvailability,onConnectionEdit,feedback}){
- const components=presentation.components.map(c=>({...c,category:system.componentsResolved.find(x=>x.id===c.id)?.equipment?.category}));
- if(!components.length)return <p className="pact-kit-empty">No linked equipment.</p>;
- if(mode==='list')return <div className="pact-system-linked-list" aria-label="Linked equipment">
-  {components.map(c=><div className="pact-system-linked-list-row" key={c.id}><ComponentAvailability component={c}/></div>)}
+function RelationshipBadge({edge}){
+ return <span className="pact-relationship-badge" style={{background:RELATION_COLORS[edge.kind]||RELATION_COLORS.Other}} aria-hidden="true">{CONNECTION_BADGES[edge.kind]||'?'}</span>;
+}
+function RelationshipLinkText({edge,startId}){
+ const chain=relationshipConnectorChain(edge,startId);
+ return <span className="pact-relationship-link-copy"><strong>{edge.kind}</strong>{chain.compact&&<span className="pact-relationship-connectors" title={chain.full} aria-label={chain.full}>{chain.compact}</span>}{edge.cableType&&<small>{edge.cableType}</small>}{edge.label&&<small>{edge.label}</small>}</span>;
+}
+function RelationshipRailPair({items}){
+ if(!items.length)return null;
+ return <div className="pact-relationship-rail-pair" aria-hidden="true">{items.map((connector,i)=><span className="pact-relationship-rail-connector" key={i} title={connector.full}>{connector.label}</span>)}</div>;
+}
+function RelationshipRailLink({edge,parent,component,startId,branch=false}){
+ const chain=relationshipConnectorChain(edge,startId);
+ const description=[(parent?.name||'Equipment')+' — '+component.name,edge.kind,chain.full,edge.cableType,edge.label,edge.notes].filter(Boolean).join(' · ');
+ const stack=relationshipRailStack(edge,startId);
+ return <div className="pact-relationship-link pact-relationship-rail-link" role="group" aria-label={description} title={description}>
+  <div className="pact-relationship-rail-stack">
+   {branch&&<RelationshipRailPair items={stack.before}/>}
+   <RelationshipBadge edge={edge}/>
+   {stack.after.length>0&&<div className="pact-relationship-rail-inbound"><RelationshipRailPair items={stack.after}/></div>}
+  </div>
  </div>;
- return <SavedSchematic components={components} connections={system.connections} positions={system.diagramPositions} renderInspector={(selection,onSelect,onClose)=><DiagramInspector selection={selection} system={system} components={components} options={options} selected={selected} busy={busy} onClose={onClose} onSelect={onSelect} onGearEdit={onGearEdit} onGearAvailability={onGearAvailability} onConnectionEdit={onConnectionEdit} feedback={feedback}/>}/>;
+}
+function RelationshipNode({node,lookup,branch=false}){
+ const component=lookup.get(node.id);
+ const incoming=node.edge,outgoing=node.children.length===1?node.children[0].edge:null;
+ const outbound=outgoing?relationshipRailStack(outgoing,node.id).before:[];
+ const cssVars={'--pact-rel-incoming':RELATION_COLORS[incoming?.kind]||'var(--ifm-color-emphasis-400)','--pact-rel-next':RELATION_COLORS[outgoing?.kind]||'var(--ifm-color-emphasis-400)','--pact-rel-in-style':wirelessRelation(incoming)?'dashed':'solid','--pact-rel-next-style':wirelessRelation(outgoing)?'dashed':'solid'};
+ const parent=lookup.get(node.parent);
+ return <li className={'pact-relationship-node'+(incoming?' pact-relationship-has-incoming':'')+(node.children.length?' pact-relationship-has-children':'')+(branch?' pact-relationship-branch-child':'')} style={cssVars}>
+  {incoming&&<RelationshipRailLink edge={incoming} parent={parent} component={component} startId={node.parent} branch={branch}/>}
+  <div className="pact-relationship-component">
+   <span className="pact-relationship-node-marker" aria-hidden="true"/>
+   {outbound.length>0&&<div className="pact-relationship-node-output"><RelationshipRailPair items={outbound}/></div>}
+   <div className="pact-relationship-node-content">
+    <ComponentAvailability component={component}/>
+    {node.crossLinks.length>0&&<div className="pact-relationship-cross-links">{node.crossLinks.map(({edge,otherId})=><div className="pact-relationship-cross-link" key={edge.index}><RelationshipBadge edge={edge}/><div><small>Also connected to <strong>{lookup.get(otherId)?.name||'equipment'}</strong></small><RelationshipLinkText edge={edge} startId={node.id}/></div></div>)}</div>}
+   </div>
+  </div>
+  {node.children.length>0&&<ul className={'pact-relationship-children'+(node.children.length>1?' pact-relationship-branches':' pact-relationship-chain')} aria-label={'Connections from '+component.name}>
+   {node.children.map(child=><RelationshipNode key={child.id} node={child} lookup={lookup} branch={node.children.length>1}/>)}
+  </ul>}
+ </li>;
+}
+function SystemRelationshipList({components,connections}){
+ const lookup=new Map(components.map(c=>[c.id,c]));
+ const {groups,isolated}=buildRelationshipForest(components,connections);
+ return <div className="pact-system-relationship-list" aria-label="Equipment relationships">
+  {groups.length>0&&<ul className="pact-relationship-forest" aria-label="Connected equipment">{groups.map(node=><RelationshipNode key={node.id} node={node} lookup={lookup}/>)}</ul>}
+  {isolated.length>0&&<div className={'pact-relationship-isolated'+(groups.length?' pact-relationship-separated':'')}>
+   {groups.length>0&&<div className="pact-relationship-isolated-heading">Unconnected equipment</div>}
+   <ul className="pact-relationship-forest" aria-label="Unconnected equipment">{isolated.map(node=><RelationshipNode key={node.id} node={node} lookup={lookup}/>)}</ul>
+  </div>}
+ </div>;
+}
+function MemberSystemComponents({system,presentation,mode,options,selected,busy,onGearEdit,onGearAvailability,onConnectionEdit,feedback,renderFooter}){
+ const components=expandRemoteHeadNodes(presentation.components.map(c=>{const row=system.componentsResolved.find(x=>x.id===c.id)?.equipment;return {...c,category:row?.category,specifications:String(row?.specifications||'')};}),normalizeRemoteHeads(system.remoteHeads,system.components));
+ if(!components.length)return <><p className="pact-kit-empty">No linked equipment.</p>{renderFooter?.(null)}</>;
+ if(mode==='list')return <><SystemRelationshipList components={components} connections={system.connections}/>{renderFooter?.(null)}</>;
+ return <SavedSchematic components={components} connections={system.connections} positions={system.diagramPositions} renderFooter={renderFooter} renderInspector={(selection,onSelect,onClose)=><DiagramInspector selection={selection} system={system} components={components} options={options} selected={selected} busy={busy} onClose={onClose} onSelect={onSelect} onGearEdit={onGearEdit} onGearAvailability={onGearAvailability} onConnectionEdit={onConnectionEdit} feedback={feedback}/>}/>;
+}
+
+function SystemEquipmentDialog({title,onClose,children}){
+ const ref=useRef(null);
+ useEffect(()=>{const dialog=ref.current,previous=document.activeElement;if(!dialog)return;if(!dialog.open)dialog.showModal();return ()=>{if(dialog.open)dialog.close();if(previous?.isConnected)previous.focus?.({preventScroll:true});};},[]);
+ return <dialog ref={ref} className="pact-system-equipment-dialog" aria-label={title} onCancel={e=>{e.preventDefault();onClose();}}>
+  <div className="pact-system-equipment-dialog-heading"><h3>{title}</h3><button type="button" className="pact-inspector-close" aria-label="Close equipment window" onClick={onClose}>×</button></div>
+  {children}
+ </dialog>;
 }
 
 const sameTimestamp=(a,b)=>a?.isEqual?.(b)===true;
@@ -138,11 +223,19 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
  const results=useMemo(()=>evaluateSystems(state.rows,equipment.rows),[state.rows,equipment.rows]);
  const [systemView,setSystemView]=useState('diagram');
  const [collapsed,setCollapsed]=useState({});
- const [editorTab,setEditorTab]=useState('diagram');
+ const [detailsOpen,setDetailsOpen]=useState(false),[componentId,setComponentId]=useState(null),[componentQty,setComponentQty]=useState(''),[remoteHeadChecked,setRemoteHeadChecked]=useState(false),[componentError,setComponentError]=useState(''),[confirmUnlink,setConfirmUnlink]=useState(false),[designerRevision,setDesignerRevision]=useState(0);
+
  const presentations=useMemo(()=>new Map(results.map(s=>[s.id,describeSystem(s,results)])),[results]);
  const editingRows=[...equipment.rows,...Object.entries(staged).map(([id,r])=>({...r,id,memberId}))];
+ const componentRow=componentId?editingRows.find(r=>r.id===componentId):null;
+ const hadHead=!!(componentId&&draft&&Object.hasOwn(draft.remoteHeads||{},headId(componentId)));
  const canEdit=state.ready&&equipment.ready;
- function start(s,connectionIndex=null){if(lock.current||equipmentEdit)return;setInitialConnection(connectionIndex);setDraft(s?{...s,setupMinutes:s.setupMinutes??'',components:{...s.components},connections:normalizeConnections(s.connections),diagramPositions:normalizeDiagramPositions(s.diagramPositions,s.components)}:blankSystem());setEditorTab(s?'diagram':'details');setStaged({});setNewGear(null);setGearError('');setPick('');setPickerOpen(false);setError('');setNotice('');setDeleting(null);}
+ function closeEquipmentWindow(){setPickerOpen(false);setComponentId(null);setConfirmUnlink(false);setNewGear(null);setGearError('');}
+ function openEquipmentPicker(){if(busy||lock.current)return;setComponentId(null);setPick('');setPickerOpen(true);}
+ function openComponent(id){if(busy||lock.current||!draft)return;id=normalizeRemoteHeads(draft.remoteHeads,draft.components)[id]||id;if(!Object.hasOwn(draft.components,id))return;setPickerOpen(false);setComponentQty(draft.components[id]);setRemoteHeadChecked(Object.hasOwn(draft.remoteHeads||{},headId(id)));setComponentError('');setConfirmUnlink(false);setComponentId(id);}
+ function applyComponentQuantity(){const q=Number(componentQty);if(!componentId||!Number.isInteger(q)||q<1||q>Math.min(componentRow?.quantity||99,99))return;const issue=headChangeError(draft,componentId,q,remoteHeadChecked,componentRow);if(issue){setComponentError(issue);return;}setDraft(d=>updateRemoteHead(d,componentId,q,remoteHeadChecked));setInitialConnection(null);setDesignerRevision(v=>v+1);setError('');closeEquipmentWindow();}
+ function removeSelectedComponent(){if(!componentId)return;unlink(componentId);setInitialConnection(null);setDesignerRevision(v=>v+1);setError('');closeEquipmentWindow();}
+ function start(s,connectionIndex=null){if(lock.current||equipmentEdit)return;setInitialConnection(connectionIndex);setDraft(s?{...s,setupMinutes:s.setupMinutes??'',components:{...s.components},remoteHeads:normalizeRemoteHeads(s.remoteHeads,s.components),connections:normalizeConnections(s.connections),diagramPositions:normalizeDiagramPositions(s.diagramPositions,graphComponents(s.components,s.remoteHeads))}:blankSystem());setDetailsOpen(!s);setComponentId(null);setConfirmUnlink(false);setDesignerRevision(0);setStaged({});setNewGear(null);setGearError('');setPick('');setPickerOpen(false);setError('');setNotice('');setDeleting(null);}
  function editGear(row){
   if(!canEdit||lock.current||draft||deleting||row.memberId!==memberId)return;
   setEquipmentEdit({...blankEquipment(),...row,capabilities:[...(row.capabilities||[])],confirmLinked:false});setEquipmentEditError('');setNotice('');setEquipmentFeedback(null);setError('');
@@ -184,15 +277,14 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
   }catch(e){const message=e.message||'Unable to update equipment availability.';setEquipmentFeedback({id:row.id,text:message,error:true});}finally{lock.current=false;setBusy(false);}
  }
  function change(k,v){setDraft(d=>({...d,[k]:v}));setError('');}
- function quantity(id,q){setDraft(d=>({...d,components:{...d.components,[id]:q}}));}
  function add(id){
-  if(!id||Object.keys(draft.components).length>=MAX_COMPONENTS)return;
+  if(!id||graphCount(draft)>=MAX_COMPONENTS)return;
   setDraft(d=>({...d,components:{...d.components,[id]:1}}));
  }
- function unlink(id){setDraft(d=>{const components={...d.components};delete components[id];return {...d,components,connections:removeComponentConnections(d.connections,id),diagramPositions:normalizeDiagramPositions(d.diagramPositions,components)};});setStaged(old=>{const next={...old};delete next[id];return next;});}
+ function unlink(id){setDraft(d=>unlinkRadioOrEquipment(d,id));setStaged(old=>{const next={...old};delete next[id];return next;});}
  function stage(e){
   e.preventDefault();
-  if(!newGear||Object.keys(draft.components).length>=MAX_COMPONENTS)return;
+  if(!newGear||graphCount(draft)>=MAX_COMPONENTS)return;
   const data=normalizeEquipment(newGear,options),issue=equipmentError(data);
   if(issue){setGearError(issue);return;}
   if(newGear.confirmLinked===true&&!canConfirm&&data.capabilities.some(id=>!selected.includes(id))){setGearError('Finish capability edits or uncheck capability confirmation before adding this component.');return;}
@@ -201,9 +293,9 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
   setStaged(old=>({...old,[id]:{...data,confirmLinked:newGear.confirmLinked===true}}));add(id);setNewGear(null);setGearError('');
  }
  async function save(e){
-  e.preventDefault();if(!canEdit||!draft||newGear||lock.current)return;
+  e.preventDefault();if(!canEdit||!draft||newGear||pickerOpen||componentId||lock.current)return;
   const data=normalizeSystem(draft),issue=systemError(data);
-  if(issue){setError(issue);if(!data.name||!systemTypes.includes(data.type)||!portabilityOptions.includes(data.portability)||issue.includes('Setup time')||issue.includes('field is too long'))setEditorTab('details');else if(!Object.keys(data.components).length||issue.includes('equipment records'))setEditorTab('equipment');else setEditorTab('diagram');return;}
+  if(issue){setError(issue);if(!data.name||data.name.length>120||!systemTypes.includes(data.type)||!portabilityOptions.includes(data.portability)||/setup time|field is too long/i.test(issue))setDetailsOpen(true);else if(!Object.keys(data.components).length)openEquipmentPicker();else if(issue.includes('equipment records')){const invalid=Object.entries(data.components).find(([id,q])=>!Number.isInteger(q)||q<1||q>99);if(invalid)openComponent(invalid[0]);}return;}
   const confirmIds=[...new Set(Object.entries(staged).filter(([id,g])=>Object.hasOwn(data.components,id)&&g.confirmLinked).flatMap(([,g])=>g.capabilities))];
   const confirm=confirmIds.some(id=>!selected.includes(id));
   if(confirm&&!canConfirm){setError('Save or finish capability edits before confirming newly linked capabilities.');return;}
@@ -280,27 +372,11 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
    {equipmentEdit&&<div className="pact-system-workspace"><EquipmentForm draft={equipmentEdit} setDraft={setEquipmentEdit} groups={groups} selected={selected} canConfirm={canConfirm} busy={busy} error={equipmentEditError} onSave={saveGear} onCancel={()=>{setEquipmentEdit(null);setEquipmentEditError('');}}/></div>}
    {draft&&<div className="pact-system-workspace">
     <div className="pact-system-workspace-heading"><div><h3>{draft.id?draft.name||'Edit system':'New communications system'}</h3><small>{draft.id?'Editing system':'Build a communications system'}</small></div><button type="button" className="button button--secondary button--sm" disabled={busy} onClick={()=>{setDraft(null);setNewGear(null);setStaged({});setError('');}}>Cancel</button></div>
-    <div className="pact-system-editor-tabs" role="group" aria-label="System editor sections">{['diagram','equipment','details'].map(tab=><button type="button" key={tab} aria-pressed={editorTab===tab} disabled={busy||!!newGear} onClick={()=>{if(tab!==editorTab)setInitialConnection(null);setEditorTab(tab);}}>{tab==='diagram'?'Diagram':tab==='equipment'?'Equipment ('+Object.keys(draft.components).length+')':'Details'}</button>)}</div>
     <form onSubmit={save} noValidate>
-     {editorTab==='diagram'&&<SystemDiagramDesigner key={draft.id||'new'} initialConnection={initialConnection} components={draft.components} rows={editingRows} connections={draft.connections} positions={draft.diagramPositions} onConnectionsChange={v=>change('connections',v)} onPositionsChange={v=>change('diagramPositions',v)} disabled={busy||!!newGear} onAddEquipment={()=>{setInitialConnection(null);setEditorTab('equipment');setPickerOpen(true);}}/>}
-     {editorTab==='equipment'&&<div className="pact-system-editor-panel">
-     <div className="pact-equipment-header pact-kit-heading"><h4>Kit Components</h4><small>{Object.keys(draft.components).length} equipment records</small></div>
-     {Object.entries(draft.components).map(([id,q])=>{
-      const r=editingRows.find(x=>x.id===id);
-      return <div key={id} className="pact-system-edit-component"><div><strong>{r?equipmentName(r):'Missing or removed equipment'}</strong><small>{r?.type||'Remove or replace this component'}{r?' · '+r.quantity+' owned':''}{staged[id]?' · New':''}</small></div><label>Qty<input type="number" required min="1" max={r?.quantity||99} value={q} disabled={busy||!!newGear} onChange={e=>quantity(id,e.target.value)}/></label><button type="button" className="button button--secondary button--sm" disabled={busy||!!newGear} onClick={()=>unlink(id)}>Unlink</button></div>;
-     })}
-     {!Object.keys(draft.components).length&&<p className="pact-kit-empty">Add the equipment that makes up this kit: radio, antenna, power, interfaces or any other components.</p>}
-     <div className="pact-equipment-actions">
-      <button type="button" className="button button--secondary button--sm" disabled={busy||!!newGear||Object.keys(draft.components).length>=MAX_COMPONENTS} aria-expanded={pickerOpen} onClick={()=>setPickerOpen(v=>!v)}>{pickerOpen?'Hide Equipment':'+ Add Component'}</button>
-      <button type="button" className="button button--secondary button--sm" disabled={busy||!!newGear||Object.keys(draft.components).length>=MAX_COMPONENTS} onClick={()=>{setNewGear(blankEquipment());setGearError('');}}>+ New Equipment</button>
-     </div>
-     {pickerOpen&&!newGear&&<div className="pact-kit-picker"><label>Find equipment<input type="search" value={pick} placeholder="Search your equipment…" onChange={e=>setPick(e.target.value)}/></label>
-      <div className="pact-kit-picker-list">{equipment.rows.filter(r=>!Object.hasOwn(draft.components,r.id)&&[equipmentName(r),r.type,r.category].join(' ').toLowerCase().includes(pick.trim().toLowerCase())).map(r=><div className="pact-system-component" key={r.id}><div><strong>{equipmentName(r)}</strong><small>{r.type} · Qty {r.quantity}{r.available?'':' · Not available'}</small></div><button type="button" className="button button--secondary button--sm" disabled={busy||Object.keys(draft.components).length>=MAX_COMPONENTS} onClick={()=>add(r.id)}>Add</button></div>)}
-      {!equipment.rows.some(r=>!Object.hasOwn(draft.components,r.id)&&[equipmentName(r),r.type,r.category].join(' ').toLowerCase().includes(pick.trim().toLowerCase()))&&<p>No matching unlinked equipment. Add new equipment if needed.</p>}</div>
-     </div>}
-     {staged&&Object.keys(staged).length>0&&<p><small>New equipment is added to your inventory when the system is saved.</small></p>}
-     </div>}
-     {editorTab==='details'&&<div className="pact-system-editor-panel">
+     <SystemDiagramDesigner key={(draft.id||'new')+':'+designerRevision} initialConnection={initialConnection} components={draft.components} remoteHeads={draft.remoteHeads} rows={editingRows} connections={draft.connections} positions={draft.diagramPositions} onConnectionsChange={v=>change('connections',v)} onPositionsChange={v=>change('diagramPositions',v)} disabled={busy||!!newGear} onAddEquipment={openEquipmentPicker} onEditEquipment={openComponent}/>
+     <details className="pact-system-editor-details" open={detailsOpen} onToggle={e=>setDetailsOpen(e.currentTarget.open)}>
+      <summary>System Details</summary>
+      <div className="pact-system-editor-panel">
       <fieldset className="pact-equipment-fields" disabled={busy||!!newGear}>
        <label>System name<input required maxLength={120} placeholder="e.g., Portable Winlink Station" value={draft.name} onChange={e=>change('name',e.target.value)}/></label>
        <label>System type<select value={draft.type} onChange={e=>change('type',e.target.value)}>{systemTypes.map(t=><option key={t}>{t}</option>)}</select></label>
@@ -313,28 +389,48 @@ export default function MemberSystems({memberId,equipment,groups,options,selecte
        <label className="pact-equipment-wide">Notes (optional)<textarea maxLength={300} rows={2} value={draft.notes} onChange={e=>change('notes',e.target.value)}/></label>
       </fieldset>
      <label className="pact-equipment-check pact-system-availability-check"><input type="checkbox" disabled={busy||!!newGear} checked={draft.available} onChange={e=>change('available',e.target.checked)}/>Available for deployment as a system</label>
-     </div>}
+      </div>
+     </details>
      {error&&<p role="alert" className="pact-system-save-error">{error}</p>}
      <div className="pact-system-editor-footer"><small>Changes are saved together.</small><button type="submit" className="button button--primary" disabled={busy||!!newGear}>{busy?'Saving…':'Save System'}</button></div>
     </form>
-    {newGear&&<EquipmentForm draft={newGear} setDraft={setNewGear} groups={groups} selected={selected} canConfirm={canConfirm} busy={busy} error={gearError} onSave={stage} onCancel={()=>{setNewGear(null);setGearError('');}} saveLabel="Add Component"/>}
+    {pickerOpen&&<SystemEquipmentDialog title="Add Equipment" onClose={closeEquipmentWindow}>
+     {newGear?<EquipmentForm draft={newGear} setDraft={setNewGear} groups={groups} selected={selected} canConfirm={canConfirm} busy={busy} error={gearError} onSave={stage} onCancel={()=>{setNewGear(null);setGearError('');}} saveLabel="Add Component"/>:<>
+      <div className="pact-system-picker-toolbar"><label>Find equipment<input type="search" value={pick} placeholder="Search your equipment…" onChange={e=>setPick(e.target.value)}/></label><button type="button" className="button button--secondary button--sm" disabled={busy||graphCount(draft)>=MAX_COMPONENTS} onClick={()=>{setNewGear(blankEquipment());setGearError('');}}>+ New Equipment</button></div>
+      <div className="pact-kit-picker-list">{equipment.rows.filter(r=>!Object.hasOwn(draft.components,r.id)&&[equipmentName(r),r.type,r.category].join(' ').toLowerCase().includes(pick.trim().toLowerCase())).map(r=><div className="pact-system-component" key={r.id}><div><strong>{equipmentName(r)}</strong><small>{r.type} · Qty {r.quantity}{r.available?'':' · Not available'}</small></div><button type="button" className="button button--secondary button--sm" disabled={busy||graphCount(draft)>=MAX_COMPONENTS} onClick={()=>{add(r.id);setError('');}}>Add</button></div>)}
+      {!equipment.rows.some(r=>!Object.hasOwn(draft.components,r.id)&&[equipmentName(r),r.type,r.category].join(' ').toLowerCase().includes(pick.trim().toLowerCase()))&&<p>No matching unlinked equipment. Add new equipment if needed.</p>}</div>
+      {Object.keys(staged).length>0&&<small>New equipment is added to your inventory when the system is saved.</small>}
+      <div className="pact-system-modal-footer"><small>{graphCount(draft)} / {MAX_COMPONENTS} diagram components</small><button type="button" className="button button--primary button--sm" onClick={closeEquipmentWindow}>Done</button></div>
+     </>}
+    </SystemEquipmentDialog>}
+    {componentId&&<SystemEquipmentDialog title="Edit Component" onClose={closeEquipmentWindow}>
+     <div className="pact-system-component-editor"><strong>{componentRow?equipmentName(componentRow):'Missing or removed equipment'}</strong><small>{componentRow?.type||'Remove or replace this component'}{componentRow?' · '+componentRow.quantity+' owned':''}</small>
+      <label>Quantity in this system<input type="number" min="1" max={Math.min(componentRow?.quantity||99,99)} step="1" value={componentQty} disabled={busy} onChange={e=>{setComponentQty(e.target.value);setComponentError('');}}/></label>
+      {(canUseRemoteHead(componentRow)||hadHead)&&<label className="pact-equipment-check"><input type="checkbox" checked={remoteHeadChecked} disabled={busy} onChange={e=>{setRemoteHeadChecked(e.target.checked);setComponentError('');}}/>Use remote control head</label>}
+      {remoteHeadChecked&&Number(componentQty)!==1&&<small role="alert">A remote head requires a quantity of one radio.</small>}
+      {hadHead&&!remoteHeadChecked&&<small role="status">Selecting Done removes the head and its accessory connections. Other equipment stays in the system.</small>}
+      {componentError&&<small role="alert">{componentError}</small>}
+     </div>
+     {confirmUnlink?<div className="pact-system-unlink-confirm"><p>{hadHead?'Unlink this radio, its remote head, and their connections from the system?':'Unlink this component and its connections from the system?'} Your existing inventory will not be deleted.</p><div className="pact-equipment-actions"><button type="button" className="button button--danger button--sm" disabled={busy} onClick={removeSelectedComponent}>Unlink Component</button><button type="button" className="button button--secondary button--sm" onClick={()=>setConfirmUnlink(false)}>Cancel</button></div></div>:
+      <div className="pact-system-modal-footer"><button type="button" className="button button--danger button--outline button--sm" disabled={busy} onClick={()=>setConfirmUnlink(true)}>{hadHead?'Unlink Radio':'Unlink'}</button><button type="button" className="button button--primary button--sm" disabled={busy||!Number.isInteger(Number(componentQty))||Number(componentQty)<1||Number(componentQty)>Math.min(componentRow?.quantity||99,99)||remoteHeadChecked&&Number(componentQty)!==1} onClick={applyComponentQuantity}>Done</button></div>}
+    </SystemEquipmentDialog>}
 
    </div>}
    {!results.length&&!draft&&!equipmentEdit&&<p>No communications systems reported.</p>}
    {!draft&&!equipmentEdit&&results.map(s=><article key={s.id} className="pact-equipment-row pact-system-compact-card">
+    <div className="pact-system-card-header">
     <button type="button" className="pact-system-card-toggle" aria-expanded={!collapsed[s.id]||deleting?.id===s.id} onClick={()=>setCollapsed(old=>({...old,[s.id]:!old[s.id]}))}>
-     <span className="pact-system-card-name"><strong>{s.name}</strong><small>{s.type}{s.portability==='Other / not specified'?'':' · '+s.portability} · {s.componentsResolved.length} {s.componentsResolved.length===1?'component':'components'}</small></span><Status s={s}/><span className={'pact-member-chevron'+(!collapsed[s.id]?' pact-member-chevron-open':'')} aria-hidden="true"/>
+     <span className="pact-system-card-name"><strong>{s.name}</strong><small>{s.type}{s.portability==='Other / not specified'?'':' · '+s.portability} · {s.componentsResolved.length} {s.componentsResolved.length===1?'component':'components'}</small></span><Status s={s} presentation={presentations.get(s.id)}/><span className={'pact-member-chevron'+(!collapsed[s.id]?' pact-member-chevron-open':'')} aria-hidden="true"/>
     </button>
-    {s.capabilities.length>0&&<div className="pact-system-header-capabilities" aria-label="Associated capabilities"><CapabilityTags ids={s.capabilities} options={options} selected={selected}/></div>}
+    {systemHeaderCapabilities(s.capabilities).length>0&&<div className="pact-system-header-capabilities" aria-label="Associated capabilities"><CapabilityTags ids={systemHeaderCapabilities(s.capabilities)} options={options} selected={selected}/></div>}
+    </div>
     {(!collapsed[s.id]||deleting?.id===s.id)&&<div className="pact-system-card-body">
-    <CompactReadiness presentation={presentations.get(s.id)} system={s}/>
-    <MemberSystemComponents system={s} presentation={presentations.get(s.id)} mode={systemView} options={options} selected={selected} busy={busy||!!draft||!!deleting||!!equipmentEdit} onGearEdit={editGear} onGearAvailability={toggleGear} onConnectionEdit={start} feedback={equipmentFeedback}/>
-    <SystemDetails system={s} presentation={presentations.get(s.id)} mode={systemView} busy={busy||!!draft||!!deleting} onAvailability={toggleAvailability} actions={<div className="pact-system-card-actions">
+    <MemberSystemComponents system={s} presentation={presentations.get(s.id)} mode={systemView} options={options} selected={selected} busy={busy||!!draft||!!deleting||!!equipmentEdit} onGearEdit={editGear} onGearAvailability={toggleGear} onConnectionEdit={start} feedback={equipmentFeedback} renderFooter={diagramControls=><SystemDetails diagramControls={diagramControls} system={s} presentation={presentations.get(s.id)} mode={systemView} busy={busy||!!draft||!!deleting} onAvailability={toggleAvailability} actions={<div className="pact-system-card-actions">
      {deleting?.id===s.id?<><span>Remove system? Equipment will be kept.</span><button type="button" className="button button--danger button--sm" disabled={busy} onClick={()=>remove(deleting)}>Remove</button><button type="button" className="button button--secondary button--sm" disabled={busy} onClick={()=>setDeleting(null)}>Cancel</button></>:<>
       <button className="button button--secondary button--sm" type="button" disabled={busy||!!draft||!!deleting} onClick={()=>start(s)}>Edit</button>
       <details className="pact-system-more"><summary aria-label="More actions" title="More actions">⋯</summary><div><button type="button" className="button button--secondary button--sm" disabled={busy||!!draft||!!deleting} onClick={()=>{setDeleting(s);setError('');}}>Remove system</button></div></details>
      </>}
-    </div>}/>
+    </div>}/>}/>
    </div>}
    </article>)}
    {!draft&&error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}

@@ -1,12 +1,12 @@
 // Equipment categories and field validation; capability IDs are supplied by the existing capability list.
 export const categories={
-  radio:{label:'Radio equipment',types:['Handheld radio','Mobile radio','Base station','HF transceiver','Repeater','Other'],spec:'Bands, modes, output power'},
-  antenna:{label:'Antenna systems',types:['Portable antenna','Base antenna','Directional antenna','Mast / support','Antenna tuner','Other'],spec:'Bands, height, connector'},
-  power:{label:'Power systems',types:['Battery','Solar panel','Generator','Power supply','Charging system','Other'],spec:'Voltage, Ah / Wh, wattage'},
+  radio:{label:'Radio equipment',types:['Handheld radio','Mobile radio','Base station','HF transceiver','Repeater','Radio body','Other'],spec:'Bands, modes, output power'},
+  antenna:{label:'Antenna systems',types:['Portable antenna','Base antenna','Directional antenna','Mast / support','Antenna tuner','Whip antenna','Vertical antenna','Yagi antenna','Wire antenna','Other'],spec:'Bands, height, connector'},
+  power:{label:'Power systems',types:['Battery','Solar panel','Generator','Power supply','Charging system','Power distribution','Other'],spec:'Voltage, Ah / Wh, wattage'},
   digital:{label:'Digital systems',types:['TNC / modem','Mesh node','Network node','Digital interface','Sound card interface','Other'],spec:'Protocol, bands, interfaces'},
   computing:{label:'Computing equipment',types:['Laptop','Tablet','Single-board computer','Other'],spec:'Operating system, interfaces'},
   networking:{label:'Networking equipment',types:['AREDN node','MANET node','Mesh node','Router / access point','Network interface','Other'],spec:'Network protocol, interface, bands'},
-  accessories:{label:'Accessories',types:['Antenna tuner','Duplexer / diplexer','Coaxial cable','Filter','Amplifier','Audio interface','Adapter','Other'],spec:'Function, frequency range, connectors'},
+  accessories:{label:'Accessories',types:['Antenna tuner','Duplexer / diplexer','Coaxial cable','Filter','Amplifier','Audio interface','Adapter','Remote control head','Speaker microphone','Other'],spec:'Function, frequency range, connectors'},
   other:{label:'Other equipment',types:['Other'],spec:'Relevant specifications'},
   support:{label:'Supporting equipment',types:['Communications kit','Portable shelter','Cable / accessory kit','Other'],spec:'Contents or relevant specifications'},
 };
@@ -34,6 +34,7 @@ const suggestionsByType={
  'HF transceiver':['hf','portable','base','mobile'],
  'Portable antenna':['antenna','portable'],
  'Directional antenna':['antenna'],
+ 'Whip antenna':['antenna'],'Vertical antenna':['antenna'],'Yagi antenna':['antenna'],'Wire antenna':['antenna'],
  'Battery':['battery'],'Solar panel':['solar'],'Generator':['generator'],
  'TNC / modem':['packet','winlink','aprs'],
  'Sound card interface':['winlink','packet','ft8js8','sstv'],

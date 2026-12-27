@@ -1,12 +1,15 @@
 import {normalizeConnections,connectionError} from './systemConnections.mjs';
 import {normalizeDiagramPositions} from './diagramLayout.mjs';
+import {normalizeRemoteHeads,validRemoteHeads,graphComponents} from './systemRemoteHeads.mjs';
 export const systemTypes=['Handheld station','Mobile station','Home base station','Portable VHF/UHF station','Portable HF station','Winlink station','Portable repeater','Digital network node','Emergency power system','Other'];
 export const portabilityOptions=['Hand-carried','Vehicle transport','Fixed installation','Other / not specified'];
 export const MAX_COMPONENTS=30;
-export const blankSystem=()=>({name:'',type:'Portable VHF/UHF station',portability:'Other / not specified',setupMinutes:'',powerRequirements:'',notes:'',available:false,components:{},connections:[],diagramPositions:{}});
+export const blankSystem=()=>({name:'',type:'Portable VHF/UHF station',portability:'Other / not specified',setupMinutes:'',powerRequirements:'',notes:'',available:false,components:{},remoteHeads:{},connections:[],diagramPositions:{}});
 const plainMap=v=>v&&typeof v==='object'&&!Array.isArray(v);
 export function normalizeSystem(d){
- return {name:String(d.name??'').trim(),type:String(d.type??''),portability:String(d.portability??''),setupMinutes:d.setupMinutes===''||d.setupMinutes==null?null:Number(d.setupMinutes),powerRequirements:String(d.powerRequirements??'').trim(),notes:String(d.notes??'').trim(),available:d.available===true,components:Object.fromEntries(Object.entries(d.components||{}).map(([id,q])=>[id,Number(q)])),connections:normalizeConnections(d.connections),diagramPositions:normalizeDiagramPositions(d.diagramPositions,d.components||{})};
+ const components=Object.fromEntries(Object.entries(d.components||{}).map(([id,q])=>[id,Number(q)]));
+ const remoteHeads=normalizeRemoteHeads(d.remoteHeads,components);
+ return {name:String(d.name??'').trim(),type:String(d.type??''),portability:String(d.portability??''),setupMinutes:d.setupMinutes===''||d.setupMinutes==null?null:Number(d.setupMinutes),powerRequirements:String(d.powerRequirements??'').trim(),notes:String(d.notes??'').trim(),available:d.available===true,components,remoteHeads,connections:normalizeConnections(d.connections),diagramPositions:normalizeDiagramPositions(d.diagramPositions,graphComponents(components,remoteHeads))};
 }
 export function validComponents(c){
  return plainMap(c)&&Object.keys(c).length>0&&Object.keys(c).length<=MAX_COMPONENTS&&Object.entries(c).every(([id,q])=>/^[A-Za-z0-9]{20}$/.test(id)&&Number.isInteger(q)&&q>=1&&q<=99);
@@ -17,7 +20,8 @@ export function systemError(d){
  if(d.setupMinutes!==null&&(!Number.isInteger(d.setupMinutes)||d.setupMinutes<0||d.setupMinutes>1440))return 'Enter setup time in whole minutes (0–1440), or leave blank.';
  if(d.powerRequirements.length>300||d.notes.length>300)return 'A system field is too long.';
  if(!validComponents(d.components))return 'Select 1–30 equipment records, with a valid quantity for each.';
- return connectionError(d.connections||[],d.components);
+ if(!validRemoteHeads(d.remoteHeads||{},d.components))return 'Check remote heads and the 30-component diagram limit.';
+ return connectionError(d.connections||[],graphComponents(d.components,d.remoteHeads));
 }
 // Resolve references by member AND document ID, never by ID alone. Missing,
 // foreign, or malformed references are incomplete, never deployable.

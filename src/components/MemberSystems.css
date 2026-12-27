@@ -249,3 +249,549 @@
  .pact-system-details-toggle{min-height:36px}
  .pact-system-footer-row .pact-system-card-actions{gap:.25rem}
 }
+
+/* Optional connector labels in system diagrams */
+.pact-designer-connector-label{font-size:9px;pointer-events:none}
+.pact-connector-details{margin:.55rem 0;overflow-wrap:anywhere}
+.pact-designer-connection-panel textarea{width:100%;font:inherit;min-height:44px}
+
+/* Circular connection badges */
+.pact-connection-badge text{fill:#fff;font-weight:700;pointer-events:none}
+.pact-connection-badge circle{cursor:pointer}
+.pact-one-line-legend>span>span.pact-connection-legend-badge{
+ display:inline-flex;align-items:center;justify-content:center;
+ width:1.35rem;height:1.35rem;border-radius:50%;color:#fff;
+ font-size:.58rem;line-height:1;font-weight:700;flex:none
+}
+.pact-designer-connector-label{font-size:9px;font-weight:650}
+.pact-connector-toggle{white-space:nowrap}
+.pact-saved-diagram-controls .pact-connector-toggle{
+ border:1px solid var(--ifm-color-emphasis-300);padding:.25rem .45rem
+}
+.pact-connector-toggle[aria-pressed=true]{background:var(--ifm-color-emphasis-200);font-weight:650}
+
+/* Technical equipment blocks and integrated connector ports */
+.pact-technical-node .pact-designer-node-box{stroke-width:1.3}
+.pact-technical-node.pact-technical-available:not(.pact-designer-node-selected) .pact-designer-node-box{stroke:#86b69a}
+.pact-technical-node.pact-technical-unavailable:not(.pact-designer-node-selected) .pact-designer-node-box{stroke:#d5a49b}
+.pact-technical-node.pact-technical-shared:not(.pact-designer-node-selected) .pact-designer-node-box{stroke:#c99542}
+.pact-technical-node.pact-technical-unavailable .pact-one-line-neutral{fill:#b91c1c}
+[data-theme='dark'] .pact-technical-node.pact-technical-unavailable .pact-one-line-neutral{fill:#fca5a5}
+.pact-technical-node .pact-designer-node-title{font-size:11.3px;font-weight:700}
+.pact-technical-node .pact-designer-node-subtitle{font-size:10px}
+.pact-equipment-icon-tile{fill:var(--ifm-color-primary);fill-opacity:.09}
+.pact-equipment-node-specs{font-size:9px;fill:var(--ifm-color-emphasis-700)}
+.pact-equipment-node-divider{stroke:var(--ifm-color-emphasis-200);stroke-width:1}
+.pact-equipment-qty-tile{fill:var(--ifm-color-emphasis-200)}
+.pact-equipment-qty-text{font-size:9px;font-weight:650;fill:var(--ifm-font-color-base)}
+.pact-equipment-shared-tile{fill:#f59e0b;fill-opacity:.19}
+.pact-equipment-shared-text{font-size:8px;font-weight:700;fill:#92400e}
+[data-theme='dark'] .pact-equipment-shared-text{fill:#fcd34d}
+.pact-equipment-port{cursor:pointer}
+.pact-equipment-port-label{
+ font-size:9px;font-weight:700;stroke:var(--ifm-background-color);
+ stroke-width:2px;paint-order:stroke fill;stroke-linejoin:round
+}
+[data-theme='dark'] .pact-equipment-port-label{fill:var(--ifm-font-color-base)}
+
+/* Compact technical equipment cards */
+.pact-technical-node .pact-designer-node-box{stroke-width:1.2}
+.pact-technical-node.pact-technical-available:not(.pact-designer-node-selected) .pact-designer-node-box,
+.pact-technical-node.pact-technical-unavailable:not(.pact-designer-node-selected) .pact-designer-node-box{stroke:var(--ifm-color-emphasis-400)}
+.pact-technical-node.pact-technical-shared:not(.pact-designer-node-selected) .pact-designer-node-box{stroke:#c99542}
+.pact-technical-node:hover .pact-designer-node-box,
+.pact-technical-node:focus-visible .pact-designer-node-box,
+.pact-technical-node.pact-designer-node-selected .pact-designer-node-box{stroke:var(--ifm-color-primary);stroke-width:2}
+.pact-technical-node .pact-designer-node-title{font-size:11px}
+.pact-technical-node .pact-designer-node-subtitle{font-size:9.4px}
+.pact-technical-node .pact-one-line-node-status{font-size:10px}
+
+/* Compact instrument-style equipment blocks */
+.pact-technical-node .pact-designer-node-box{fill:var(--ifm-background-color);stroke:var(--ifm-color-emphasis-300);stroke-width:1.15}
+.pact-technical-node.pact-technical-available:not(.pact-designer-node-selected) .pact-designer-node-box,
+.pact-technical-node.pact-technical-unavailable:not(.pact-designer-node-selected) .pact-designer-node-box{stroke:var(--ifm-color-emphasis-300)}
+.pact-technical-node.pact-technical-shared:not(.pact-designer-node-selected) .pact-designer-node-box{stroke:#c99542}
+.pact-technical-node .pact-designer-node-title{font-size:11.2px;font-weight:680}
+.pact-technical-node .pact-designer-node-subtitle{font-size:9.2px}
+.pact-technical-node .pact-instrument-status{font-size:8.6px;font-weight:650}
+.pact-instrument-icon{color:var(--ifm-color-primary)}
+.pact-designer-editing{background-image:radial-gradient(var(--ifm-color-emphasis-300) .55px,transparent .55px);background-size:16px 16px}
+.pact-saved-schematic .pact-designer-scroll{background-image:none}
+
+/* Opaque inline connector labels */
+.pact-designer-svg{--pact-inline-connector-bg:#fff}
+[data-theme='dark'] .pact-designer-svg{--pact-inline-connector-bg:#1b1b1d}
+
+
+/* Uniform member system card headers */
+.pact-equipment-row.pact-system-compact-card{
+ padding:0;
+ margin:.75rem 0;
+ border-radius:10px;
+ border-color:var(--ifm-color-emphasis-300);
+}
+.pact-system-compact-card .pact-system-card-header{
+ --pact-system-header-bg:#edf3fc;
+ --pact-system-header-title:#244a85;
+ --pact-system-header-meta:#4b607d;
+ --pact-system-header-accent:#2454a4;
+ --pact-system-header-chip:#f9fbff;
+ --pact-system-header-chip-border:#cfdaeb;
+ background:var(--pact-system-header-bg);
+ border-radius:9px 9px 0 0;
+ box-shadow:inset 3px 0 0 var(--pact-system-header-accent);
+ padding:.7rem .8rem .7rem .95rem;
+}
+[data-theme='dark'] .pact-system-compact-card .pact-system-card-header{
+ --pact-system-header-bg:#202e45;
+ --pact-system-header-title:#c6daff;
+ --pact-system-header-meta:#b7c8de;
+ --pact-system-header-accent:#86afff;
+ --pact-system-header-chip:#273850;
+ --pact-system-header-chip-border:#465c7a;
+}
+.pact-system-card-header:last-child{border-radius:9px}
+.pact-system-card-header .pact-system-card-toggle{
+ padding:0;
+ gap:.5rem;
+ background:transparent;
+}
+.pact-system-card-header .pact-system-card-toggle:focus-visible{
+ outline:2px solid var(--pact-system-header-accent);
+ outline-offset:3px;
+ border-radius:3px;
+}
+.pact-system-card-header .pact-system-card-name strong{
+ color:var(--pact-system-header-title);
+ font-weight:700;
+ font-size:1.05rem;
+}
+.pact-system-card-header .pact-system-card-name small{
+ color:var(--pact-system-header-meta);
+ margin-top:.15rem;
+}
+.pact-system-card-header .pact-member-chevron{color:var(--pact-system-header-meta)}
+.pact-system-card-header .pact-system-header-capabilities .pact-equipment-chips{
+ margin:.5rem 0 0;
+}
+.pact-system-card-header .pact-system-header-capabilities .pact-equipment-chips>span{
+ background:var(--pact-system-header-chip);
+ border-color:var(--pact-system-header-chip-border);
+ color:var(--ifm-font-color-base);
+}
+.pact-system-compact-card .pact-system-card-body{
+ margin:0;
+ padding:.7rem .8rem .65rem;
+ border-top:1px solid var(--ifm-color-emphasis-200);
+}
+@media(max-width:480px){
+ .pact-system-compact-card .pact-system-card-header{padding:.6rem .6rem .6rem .75rem}
+ .pact-system-compact-card .pact-system-card-body{padding:.6rem}
+ .pact-system-card-header .pact-system-card-toggle{gap:.35rem}
+}
+
+
+/* Neutral member system cards with a continuous side band */
+.pact-equipment-row.pact-system-compact-card{
+ --pact-neutral-system-header:#eef0f2;
+ --pact-neutral-system-chip:#fafbfc;
+ --pact-neutral-system-chip-border:#d7dbe0;
+ padding:0;
+ margin:.75rem 0;
+ border:1px solid var(--ifm-color-emphasis-300);
+ border-left:8px solid var(--pact-neutral-system-header);
+ border-radius:10px;
+}
+[data-theme='dark'] .pact-equipment-row.pact-system-compact-card{
+ --pact-neutral-system-header:#303238;
+ --pact-neutral-system-chip:#3a3d43;
+ --pact-neutral-system-chip-border:#50545b;
+}
+.pact-system-compact-card .pact-system-card-header{
+ background:var(--pact-neutral-system-header);
+ box-shadow:none;
+ border-radius:2px 9px 0 0;
+ padding:.65rem .8rem;
+}
+.pact-system-compact-card .pact-system-card-header:last-child{
+ border-radius:2px 9px 9px 2px;
+}
+.pact-system-card-header .pact-system-card-toggle{
+ padding:0;
+ gap:.5rem;
+ background:transparent;
+}
+.pact-system-card-header .pact-system-card-toggle:focus-visible{
+ outline:2px solid var(--ifm-color-primary);
+ outline-offset:3px;
+ border-radius:3px;
+}
+.pact-system-card-header .pact-system-card-name strong{
+ color:var(--ifm-font-color-base);
+ font-weight:700;
+ font-size:1.05rem;
+}
+.pact-system-card-header .pact-system-card-name small{
+ color:var(--ifm-color-emphasis-700);
+ margin-top:.15rem;
+}
+.pact-system-card-header .pact-member-chevron{color:var(--ifm-color-emphasis-700)}
+.pact-system-card-header .pact-system-header-capabilities .pact-equipment-chips{margin:.5rem 0 0}
+.pact-system-card-header .pact-system-header-capabilities .pact-equipment-chips>span{
+ background:var(--pact-neutral-system-chip);
+ border-color:var(--pact-neutral-system-chip-border);
+ color:var(--ifm-font-color-base);
+}
+.pact-system-compact-card .pact-system-card-body{
+ margin:0;
+ padding:.7rem .8rem .65rem;
+ border-top:1px solid var(--ifm-color-emphasis-200);
+}
+@media(max-width:480px){
+ .pact-equipment-row.pact-system-compact-card{border-left-width:6px}
+ .pact-system-compact-card .pact-system-card-header{padding:.6rem}
+ .pact-system-compact-card .pact-system-card-body{padding:.6rem}
+ .pact-system-card-header .pact-system-card-toggle{gap:.35rem}
+}
+
+
+/* Complete cable configuration editor */
+.pact-connection-editor-fields{display:flex;flex-direction:column;gap:.85rem;min-width:0;margin:.65rem 0 1rem;padding:0;border:0}
+.pact-connection-editor-fields label{display:flex;flex-direction:column;gap:.25rem;font-weight:600;min-width:0}
+.pact-connection-editor-fields input:not([type=radio]),.pact-connection-editor-fields textarea,.pact-connection-editor-fields select{width:100%;min-width:0;padding:.5rem .55rem;border:1px solid var(--ifm-color-emphasis-300);border-radius:6px;background:var(--ifm-background-color);color:var(--ifm-font-color-base);font:inherit;font-weight:400}
+.pact-connection-kind{max-width:420px}
+.pact-connection-endpoints{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.pact-connection-endpoint{display:flex;flex-direction:column;gap:.65rem;border:1px solid var(--ifm-color-emphasis-300);border-radius:8px;padding:.7rem;background:var(--ifm-color-emphasis-100);min-width:0}
+.pact-cable-config-options{padding:.45rem .65rem .55rem;border:1px solid var(--ifm-color-emphasis-300);border-radius:8px;margin:0;min-width:0}
+.pact-cable-config-options legend{font-weight:700;padding:0 .25rem}
+.pact-connection-editor-fields .pact-cable-config-option{display:flex;flex-direction:row;align-items:center;gap:.45rem;font-weight:400;padding:.22rem 0;overflow-wrap:anywhere}
+.pact-cable-config-option input{flex:none;accent-color:var(--ifm-color-primary)}
+.pact-cable-suggestion-note{color:var(--ifm-color-emphasis-700);margin-top:-.35rem}
+.pact-connection-live-preview{min-width:0;display:grid;gap:.4rem}
+.pact-connection-live-preview .pact-designer-scroll{max-height:none}
+.pact-connection-live-preview .pact-designer-svg{max-width:none}
+.pact-connection-advanced{border-top:1px solid var(--ifm-color-emphasis-200);padding-top:.4rem}
+.pact-connection-advanced summary{cursor:pointer;font-weight:600}
+.pact-connection-advanced-fields{display:grid;gap:.6rem;margin-top:.6rem}
+.pact-connection-remove{margin-left:auto}
+@media(max-width:600px){.pact-connection-endpoints{grid-template-columns:1fr}.pact-connection-remove{margin-left:0}}
+
+
+/* Unified schematic connection targets */
+.pact-designer-interactive-edge .pact-designer-edge-hit{pointer-events:stroke}
+.pact-designer-edge-highlighted .pact-designer-edge{stroke-width:4.2}
+.pact-designer-edge-highlighted .pact-connection-badge circle{filter:drop-shadow(0 0 2px #0005)}
+.pact-designer-edge-highlighted .pact-connection-badge text{font-weight:800}
+.pact-equipment-port:not(.pact-equipment-port-interactive){cursor:inherit}
+.pact-equipment-port-interactive{cursor:pointer}
+.pact-equipment-port-highlighted rect{stroke-width:2.1}
+.pact-equipment-port-highlighted text{font-weight:800}
+.pact-designer-tool-pan .pact-equipment-port{cursor:grab}
+
+/* Diagram-first system editing workspace */
+.pact-system-editor-details{border:1px solid var(--ifm-color-emphasis-300);border-radius:8px;margin:.8rem 0 0;padding:.65rem .8rem;min-width:0}
+.pact-system-editor-details>summary{font-weight:700;cursor:pointer}
+.pact-system-editor-details[open]>summary{margin-bottom:.65rem}
+.pact-system-editor-details .pact-system-editor-panel{padding:0}
+.pact-system-equipment-dialog{box-sizing:border-box;width:min(680px,94vw);max-width:94vw;max-height:90vh;max-height:90dvh;overflow:auto;border:1px solid var(--ifm-color-emphasis-300);border-radius:12px;padding:1rem;background:var(--ifm-background-color);color:var(--ifm-font-color-base)}
+.pact-system-equipment-dialog::backdrop{background:rgba(0,0,0,.48)}
+.pact-system-equipment-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.8rem}
+.pact-system-equipment-dialog-heading h3{margin:0}
+.pact-system-equipment-dialog .pact-equipment-form>h3{display:none}
+.pact-system-picker-toolbar{display:flex;flex-wrap:wrap;gap:.65rem;align-items:flex-end}
+.pact-system-picker-toolbar label{flex:1 1 220px;min-width:0}
+.pact-system-equipment-dialog label{font-weight:600}
+.pact-system-picker-toolbar input,.pact-system-component-editor input{display:block;width:100%;min-width:0;padding:.5rem;border:1px solid var(--ifm-color-emphasis-300);border-radius:6px;color:var(--ifm-font-color-base);background:var(--ifm-background-color);font:inherit;font-weight:400}
+.pact-system-equipment-dialog .pact-kit-picker-list{max-height:45vh}
+.pact-system-modal-footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.65rem;border-top:1px solid var(--ifm-color-emphasis-300);margin-top:.85rem;padding-top:.75rem}
+.pact-system-modal-footer small,.pact-system-component-editor small{color:var(--ifm-color-emphasis-700)}
+.pact-system-component-editor{display:grid;gap:.4rem}
+.pact-system-component-editor label{max-width:220px;margin-top:.35rem}
+.pact-system-unlink-confirm{border-top:1px solid var(--ifm-color-emphasis-300);margin-top:.85rem;padding-top:.75rem}
+.pact-designer-tool-move .pact-designer-node:hover .pact-designer-node-box{stroke:var(--ifm-color-primary);stroke-width:2}
+
+
+/* Opaque system equipment dialog surfaces */
+dialog.pact-system-equipment-dialog{
+  --pact-system-dialog-surface:#fff;
+  --ifm-background-color:var(--pact-system-dialog-surface);
+  --ifm-background-surface-color:var(--pact-system-dialog-surface);
+  background:var(--pact-system-dialog-surface) !important;
+  opacity:1 !important;
+  box-shadow:0 18px 50px rgba(0,0,0,.24);
+}
+[data-theme='dark'] dialog.pact-system-equipment-dialog{
+  --pact-system-dialog-surface:#1b1b1d;
+}
+dialog.pact-system-equipment-dialog input:not([type=checkbox]):not([type=radio]),
+dialog.pact-system-equipment-dialog select,
+dialog.pact-system-equipment-dialog textarea{
+  background-color:var(--pact-system-dialog-surface);
+}
+dialog.pact-system-equipment-dialog::backdrop{
+  background-color:rgba(0,0,0,.42);
+}
+
+
+/* Modal connection editor and canvas navigation */
+dialog.pact-system-equipment-dialog{
+  --pact-system-dialog-surface:#fff;
+  --ifm-background-color:var(--pact-system-dialog-surface);
+  --ifm-background-surface-color:var(--pact-system-dialog-surface);
+  background:var(--pact-system-dialog-surface) !important;
+  opacity:1 !important;
+  box-shadow:0 18px 50px rgba(0,0,0,.24);
+}
+[data-theme='dark'] dialog.pact-system-equipment-dialog{--pact-system-dialog-surface:#1b1b1d}
+dialog.pact-system-equipment-dialog::backdrop{background:rgba(0,0,0,.42)}
+dialog.pact-system-connection-dialog{width:min(880px,94vw)}
+.pact-system-connection-dialog .pact-designer-connection-panel{border:0;padding:0;margin:0}
+.pact-system-connection-dialog .pact-connection-editor-fields{margin:0 0 .85rem}
+.pact-system-connection-dialog .pact-equipment-actions{border-top:1px solid var(--ifm-color-emphasis-300);padding-top:.75rem}
+.pact-system-connection-dialog .pact-connection-live-preview .pact-designer-scroll{max-height:240px}
+.pact-designer-editing .pact-designer-svg{cursor:grab}
+.pact-designer-editing .pact-designer-node,.pact-designer-editing .pact-designer-interactive-edge,.pact-designer-editing .pact-equipment-port{cursor:pointer}
+.pact-designer-editing .pact-designer-node:active,.pact-canvas-panning,.pact-canvas-panning .pact-designer-svg{cursor:grabbing}
+
+
+/* Minimal system cards and technical schematic */
+.pact-equipment-row.pact-system-compact-card{
+ --pact-system-card-surface:#fff;
+ --pact-system-card-rail:#e2e5e8;
+ --pact-system-chip-surface:#f5f6f7;
+ --pact-system-grid-dot:#dce1e7;
+ --pact-system-node-surface:#fff;
+ padding:0;
+ margin:.95rem 0;
+ border:1px solid var(--ifm-color-emphasis-300);
+ border-left:5px solid var(--pact-system-card-rail);
+ border-radius:10px;
+ background:var(--pact-system-card-surface);
+}
+[data-theme='dark'] .pact-equipment-row.pact-system-compact-card{
+ --pact-system-card-surface:#1b1b1d;
+ --pact-system-card-rail:#41454a;
+ --pact-system-chip-surface:#292b2e;
+ --pact-system-grid-dot:#353940;
+ --pact-system-node-surface:#242629;
+}
+.pact-system-compact-card .pact-system-card-header{
+ background:var(--pact-system-card-surface);
+ border-radius:4px 9px 0 0;
+ padding:.68rem .85rem .55rem;
+ box-shadow:none;
+}
+.pact-system-compact-card .pact-system-card-header:last-child{border-radius:4px 9px 9px 4px}
+.pact-system-compact-card .pact-system-card-toggle{align-items:flex-start;gap:.4rem .65rem;padding:0}
+.pact-system-compact-card .pact-system-card-name strong{font-size:1.13rem;font-weight:700;line-height:1.25}
+.pact-system-compact-card .pact-system-card-name small{font-size:.8rem;line-height:1.4;margin-top:.15rem}
+.pact-system-compact-card .pact-system-card-toggle .pact-equipment-availability{align-self:flex-start;margin-top:0;font-size:.75rem}
+.pact-system-compact-card .pact-system-card-toggle .pact-member-chevron{margin-top:.4rem}
+.pact-system-compact-card .pact-system-header-capabilities .pact-equipment-chips{margin:.42rem 0 0;gap:.25rem}
+.pact-system-compact-card .pact-system-header-capabilities .pact-equipment-chips>span{
+ background:var(--pact-system-chip-surface);border-color:var(--ifm-color-emphasis-200);
+ color:var(--ifm-font-color-base);font-size:.7rem;padding:.09rem .34rem;border-radius:5px
+}
+.pact-system-compact-card .pact-system-card-body{margin:0;padding:.65rem .85rem .45rem;border-top:1px solid var(--ifm-color-emphasis-200)}
+.pact-system-compact-card .pact-saved-schematic{margin:0;min-width:0}
+.pact-system-compact-card .pact-saved-schematic .pact-designer-scroll{
+ border:1px solid var(--ifm-color-emphasis-300);border-radius:7px;
+ background-color:var(--pact-system-card-surface);
+ background-image:radial-gradient(var(--pact-system-grid-dot) .65px,transparent .65px);
+ background-size:16px 16px;
+}
+.pact-system-compact-card .pact-saved-single .pact-designer-scroll{border:0;background:none}
+.pact-system-compact-card .pact-saved-diagram-dialog{background:var(--pact-system-card-surface) !important}
+.pact-saved-schematic .pact-technical-node .pact-designer-node-box{
+ fill:var(--pact-system-node-surface,#fff);
+ filter:drop-shadow(0 1px 1px rgba(0,0,0,.08));
+}
+[data-theme='dark'] .pact-saved-schematic .pact-technical-node .pact-designer-node-box{fill:var(--pact-system-node-surface,#242629)}
+.pact-saved-schematic .pact-technical-node .pact-designer-node-title{font-size:11.5px;font-weight:700}
+.pact-saved-schematic .pact-technical-node .pact-designer-node-subtitle{font-size:9px}
+.pact-system-compact-card .pact-system-unified-footer{margin:.4rem 0 0}
+.pact-system-compact-card .pact-system-footer-row{justify-content:flex-start;gap:.35rem .6rem;padding:.35rem 0 0}
+.pact-system-footer-row>.pact-saved-diagram-controls{margin-left:auto;padding:0;gap:.15rem}
+.pact-system-footer-row>.pact-saved-diagram-controls .pact-designer-zoom{margin-left:0}
+.pact-system-footer-row>.pact-saved-diagram-controls+.pact-system-card-actions{margin-left:0}
+.pact-system-footer-row .pact-saved-diagram-controls button:focus-visible{outline:2px solid var(--ifm-color-primary);outline-offset:1px}
+.pact-system-compact-card .pact-system-card-actions .button{padding:.25rem .6rem}
+.pact-system-compact-card .pact-system-card-details{border-top-color:var(--ifm-color-emphasis-200)}
+.pact-system-compact-card .pact-system-more>div{background:var(--pact-system-card-surface)}
+@media(max-width:650px){
+ .pact-equipment-row.pact-system-compact-card{border-left-width:4px;margin:.8rem 0}
+ .pact-system-compact-card .pact-system-card-header,.pact-system-compact-card .pact-system-card-body{padding:.6rem}
+ .pact-system-footer-row>.pact-saved-diagram-controls{order:3;flex:1 1 100%;margin-left:0;justify-content:flex-end}
+ .pact-system-footer-row>.pact-saved-diagram-controls+.pact-system-card-actions{margin-left:auto}
+ .pact-system-compact-card .pact-system-card-name{flex-basis:130px}
+}
+
+
+/* Saved system relationship tree */
+.pact-system-relationship-list{
+ --pact-rel-rail:28px;
+ --pact-rel-rail-x:14px;
+ --pact-rel-branch-indent:23px;
+ --pact-rel-dot-y:17px;
+ --pact-rel-branch-y:16px;
+ --pact-rel-neutral:var(--ifm-color-emphasis-300);
+ --pact-rel-surface:var(--pact-system-card-surface,#fff);
+ margin:0;min-width:0;
+}
+[data-theme='dark'] .pact-system-relationship-list{--pact-rel-surface:var(--pact-system-card-surface,#1b1b1d)}
+.pact-system-relationship-list ul,.pact-system-relationship-list li{list-style:none;margin:0;padding:0;min-width:0}
+.pact-system-relationship-list .pact-relationship-node{position:relative}
+.pact-relationship-forest>.pact-relationship-node+.pact-relationship-node{
+ border-top:1px solid var(--ifm-color-emphasis-200);margin-top:.42rem;padding-top:.42rem
+}
+.pact-relationship-component,.pact-relationship-link{
+ display:grid;grid-template-columns:var(--pact-rel-rail) minmax(0,1fr);
+ column-gap:.45rem;position:relative;min-width:0
+}
+.pact-relationship-component{padding:.3rem 0 .35rem}
+.pact-relationship-node-content{grid-column:2;min-width:0}
+.pact-relationship-node-marker{
+ width:10px;height:10px;position:absolute;z-index:1;left:var(--pact-rel-rail-x);top:var(--pact-rel-dot-y);transform:translate(-50%,-50%);
+ background:var(--pact-rel-surface);border:2px solid var(--ifm-color-emphasis-500);border-radius:50%;box-sizing:border-box
+}
+.pact-relationship-has-incoming>.pact-relationship-component:before,
+.pact-relationship-has-children>.pact-relationship-component:after{
+ content:'';position:absolute;left:var(--pact-rel-rail-x);width:0;transform:translateX(-50%);pointer-events:none
+}
+.pact-relationship-has-incoming>.pact-relationship-component:before{top:0;height:var(--pact-rel-dot-y);border-left:2px var(--pact-rel-in-style) var(--pact-rel-incoming)}
+.pact-relationship-has-children>.pact-relationship-component:after{top:var(--pact-rel-dot-y);bottom:0;border-left:2px var(--pact-rel-next-style) var(--pact-rel-next)}
+.pact-relationship-link{padding:3px 0;min-height:32px;align-items:start}
+.pact-relationship-link:before{content:'';position:absolute;left:var(--pact-rel-rail-x);top:0;bottom:0;border-left:2px var(--pact-rel-in-style) var(--pact-rel-incoming);transform:translateX(-50%);pointer-events:none}
+.pact-relationship-link-marker{display:flex;justify-content:center;align-items:flex-start;z-index:1}
+.pact-relationship-badge{
+ border-radius:50%;width:26px;height:26px;flex:none;box-sizing:border-box;
+ display:inline-flex;justify-content:center;align-items:center;
+ color:#fff;font-size:9px;font-weight:750;line-height:1;white-space:nowrap
+}
+.pact-relationship-link-description{min-width:0;padding-top:.12rem}
+.pact-relationship-link-copy{display:flex;align-items:baseline;gap:.18rem .45rem;flex-wrap:wrap;min-width:0;font-size:.75rem;color:var(--ifm-color-emphasis-700);overflow-wrap:anywhere}
+.pact-relationship-link-copy strong{font-weight:650;color:var(--ifm-font-color-base)}
+.pact-relationship-connectors{font-weight:650}
+.pact-relationship-link-copy small{font-size:inherit;overflow-wrap:anywhere}
+.pact-relationship-parent{display:block;font-size:.7rem;color:var(--ifm-color-emphasis-700);overflow-wrap:anywhere}
+.pact-system-relationship-list .pact-relationship-branches{padding-left:var(--pact-rel-branch-indent)}
+.pact-relationship-branches>.pact-relationship-node:before{
+ content:'';position:absolute;left:calc(var(--pact-rel-rail-x) - var(--pact-rel-branch-indent));top:0;bottom:0;
+ border-left:2px solid var(--pact-rel-neutral);transform:translateX(-50%);pointer-events:none
+}
+.pact-relationship-branches>.pact-relationship-node:last-child:before{bottom:auto;height:var(--pact-rel-branch-y)}
+.pact-relationship-branches>.pact-relationship-node:after{
+ content:'';position:absolute;left:calc(var(--pact-rel-rail-x) - var(--pact-rel-branch-indent));top:var(--pact-rel-branch-y);
+ width:var(--pact-rel-branch-indent);border-top:2px var(--pact-rel-in-style) var(--pact-rel-incoming);pointer-events:none
+}
+.pact-relationship-branch-child>.pact-relationship-link:before{top:var(--pact-rel-branch-y)}
+.pact-relationship-cross-links{display:grid;gap:.3rem;margin-top:.35rem}
+.pact-relationship-cross-link{display:flex;align-items:flex-start;gap:.35rem;color:var(--ifm-color-emphasis-700);overflow-wrap:anywhere}
+.pact-relationship-cross-link>div{min-width:0}
+.pact-relationship-cross-link .pact-relationship-badge{width:21px;height:21px;font-size:8px}
+.pact-relationship-cross-link small{font-size:.72rem}
+.pact-relationship-cross-link .pact-relationship-link-copy{font-size:.72rem}
+.pact-relationship-separated{border-top:1px solid var(--ifm-color-emphasis-200);margin-top:.55rem;padding-top:.45rem}
+.pact-relationship-isolated-heading{font-size:.75rem;font-weight:600;color:var(--ifm-color-emphasis-700);margin:0 0 .2rem calc(var(--pact-rel-rail) + .45rem)}
+.pact-relationship-isolated .pact-relationship-node-marker{border-color:var(--ifm-color-emphasis-400)}
+.pact-relationship-component .pact-system-component-top{gap:.25rem .65rem}
+.pact-relationship-component .pact-system-component-name small{margin-top:0}
+@media(max-width:600px){
+ .pact-system-relationship-list{--pact-rel-branch-indent:14px;--pact-rel-rail:26px;--pact-rel-rail-x:13px}
+ .pact-relationship-component,.pact-relationship-link{column-gap:.3rem}
+ .pact-relationship-component .pact-system-component-top .pact-equipment-availability{font-size:.7rem}
+}
+
+
+/* Compact connection rail */
+.pact-system-relationship-list{
+ --pact-rel-dot-y:15px;
+ --pact-rel-branch-y:14px;
+}
+.pact-relationship-component{padding:.2rem 0 .25rem}
+.pact-relationship-node-marker{width:8px;height:8px}
+.pact-relationship-link.pact-relationship-rail-link{padding:3px 0;min-height:28px;column-gap:.16rem;align-items:start}
+.pact-relationship-rail-link .pact-relationship-badge{width:22px;height:22px;font-size:8.5px}
+.pact-relationship-rail-connectors{display:grid;gap:1px;min-width:0;justify-items:start;margin-top:-2px}
+.pact-relationship-rail-end{display:flex;gap:2px;align-items:center;flex-wrap:wrap;min-width:0;position:relative;padding-left:4px}
+.pact-relationship-rail-end:before{content:'';position:absolute;left:0;top:50%;width:4px;border-top:1px solid var(--pact-rel-incoming)}
+.pact-relationship-rail-connector{
+ display:inline-flex;align-items:center;line-height:1.05;
+ padding:1px 4px;min-height:12px;box-sizing:border-box;border:1px solid var(--pact-rel-incoming);
+ border-radius:3px;color:var(--ifm-font-color-base);background:var(--pact-rel-surface);
+ font-size:.6rem;font-weight:650;white-space:nowrap
+}
+@media(max-width:600px){
+ .pact-relationship-link.pact-relationship-rail-link{column-gap:.12rem}
+ .pact-relationship-rail-connector{padding:1px 3px}
+}
+
+
+/* Stacked in-line list connectors */
+.pact-system-relationship-list{
+ --pact-rel-rail:66px;
+ --pact-rel-rail-x:33px;
+ --pact-rel-branch-y:0px;
+}
+.pact-relationship-link.pact-relationship-rail-link{
+ grid-template-columns:var(--pact-rel-rail) minmax(0,1fr);
+ padding:1px 0;min-height:26px;column-gap:0;align-items:center
+}
+.pact-relationship-rail-stack{
+ grid-column:1;position:relative;z-index:1;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;gap:2px;min-width:0;width:100%;
+}
+.pact-relationship-rail-pair{
+ display:flex;flex-direction:column;align-items:stretch;width:max-content;
+ max-width:calc(var(--pact-rel-rail) - 4px);gap:0;min-width:0
+}
+.pact-relationship-rail-pair .pact-relationship-rail-connector{
+ display:block;text-align:center;min-height:12px;line-height:1;
+ padding:1px 4px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap
+}
+.pact-relationship-rail-pair .pact-relationship-rail-connector+.pact-relationship-rail-connector{
+ margin-top:-1px
+}
+.pact-relationship-rail-link .pact-relationship-badge{width:22px;height:22px;font-size:8.5px}
+.pact-relationship-branch-child>.pact-relationship-link:before{top:0}
+@media(max-width:600px){
+ .pact-system-relationship-list{--pact-rel-rail:58px;--pact-rel-rail-x:29px}
+ .pact-relationship-rail-pair .pact-relationship-rail-connector{padding:1px 3px}
+}
+
+
+/* List connector endpoint alignment */
+.pact-relationship-component .pact-relationship-node-content{grid-row:1}
+.pact-relationship-node-output{
+ grid-column:1;grid-row:1;align-self:start;justify-self:center;
+ display:flex;justify-content:center;position:relative;z-index:1;min-width:0;
+ margin-top:calc(var(--pact-rel-dot-y) + 7px - .2rem);
+ --pact-rel-incoming:var(--pact-rel-next);
+}
+.pact-relationship-rail-stack{gap:4px;justify-content:center}
+.pact-relationship-rail-inbound{display:flex;justify-content:center;min-width:0;transform:translateY(7px)}
+.pact-relationship-link.pact-relationship-rail-link{padding-top:1px;padding-bottom:1px;min-height:26px}
+
+
+/* Compact supplemental system details */
+.pact-system-unified-footer .pact-system-details-content{padding:.35rem 0 .2rem}
+.pact-system-unified-footer .pact-system-direct-availability{margin:.15rem 0}
+.pact-system-supplemental-info{
+ border-top:1px solid var(--ifm-color-emphasis-200);
+ margin:.55rem 0 0;padding-top:.55rem;
+ grid-template-columns:minmax(0,max-content) minmax(0,1fr);
+ gap:.2rem .8rem;
+}
+.pact-system-supplemental-info dd{white-space:pre-wrap;min-width:0}
+.pact-system-extra-connections{border-top:1px solid var(--ifm-color-emphasis-200);margin:.55rem 0 0;padding:.45rem 0 0}
+.pact-system-extra-connections>summary{cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+.pact-system-extra-connections>summary:focus-visible{outline:2px solid var(--ifm-color-primary);outline-offset:2px}
+.pact-system-extra-connections .pact-system-detail-connections{list-style:none;margin:.35rem 0 0;padding:0}
+.pact-system-extra-connections .pact-system-detail-connections li{margin:.35rem 0;padding:.35rem 0;border-bottom:1px solid var(--ifm-color-emphasis-200);overflow-wrap:anywhere}
+.pact-system-extra-connections .pact-system-detail-connections li:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
+.pact-system-extra-connections li strong{font-weight:600}
+.pact-system-extra-connections li small{white-space:pre-wrap}
+@media(max-width:480px){
+ .pact-system-supplemental-info{grid-template-columns:minmax(0,1fr);gap:.12rem}
+ .pact-system-supplemental-info dd+dt{margin-top:.3rem}
+}
