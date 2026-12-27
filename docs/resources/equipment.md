@@ -11,6 +11,7 @@ Successful emergency communications require both trained operators and dependabl
 
 - [ ] Radio
 - [ ] Printed reporting forms
+- [ ] Printed authentication card (available on the Member Portal)
 - [ ] Notebook and pen
 - [ ] Appropriate clothing and water
 - [ ] Backup power source, if possible

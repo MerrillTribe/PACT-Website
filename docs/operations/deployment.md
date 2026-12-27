@@ -304,7 +304,7 @@ During emergency operations, Net Control may request authentication to verify th
 
 PACT members are encouraged to print their current Authentication Card and keep it readily available with their emergency communications equipment.
 
-Authentication cards are available on the Resources Dashboard of the [PACT Member Portal](/portal/).
+Authentication cards are available on the Resources Dashboard of the [**PACT Member Portal**](/portal/).
 
 ---
 
