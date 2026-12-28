@@ -648,3 +648,8 @@ body:has(.pact-review-modal[open]) {
   border-radius: 50%;
   background: currentColor;
 }
+
+/* PACT certification dashboard hyperlinks */
+.pact-certification-dashboard a {
+  font-weight: 700;
+}

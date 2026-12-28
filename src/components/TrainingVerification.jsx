@@ -278,7 +278,7 @@ export function TrainingReview({role = 'leader', onPendingCount}) {
       });
       setNotice(`Requirement ${claim.requirementId} marked ${status}.`);
     } catch (e) {
-      setError(e.message || 'Review failed.');
+      setError(claim.requirementId === '1.4' && status === 'verified' && e.code === 'permission-denied' ? 'Unable to verify requirement 1.4. Ask the member to confirm currently published/issued resources in their Resources Dashboard, then try again. Check your review permissions if the issue persists.' : e.message || 'Review failed.');
     } finally {
       setBusyId('');
     }
@@ -386,7 +386,7 @@ export function DirectRequirementVerification({member,role,ownMemberId}) {
       await setDoc(doc(db,'trainingClaims',`direct_${memberId}_${item.id}`),{memberId,requirementId:item.id,kind:item.type,completionDate:date,notes:'',submittedBy:user.uid,status:'verified',createdAt:serverTimestamp(),reviewedBy:user.uid,reviewedAt:serverTimestamp(),reviewNote:notes.trim(),source:'leadershipDirect'});
     }
     setClaims(fresh.filter(c=>c.requirementId!==id).concat([{requirementId:id,status:'verified'}]));setId('');setDate('');setNotes('');setNotice('Requirement verified. Certification level is unchanged.');
-  }catch(e){setError(e.message||'Verification failed.');}finally{setBusy(false);}}
+  }catch(e){setError(id==='1.4'&&e.code==='permission-denied'?'Unable to verify requirement 1.4. Ask the member to confirm currently published/issued resources and check your review permissions.':e.message||'Verification failed.');}finally{setBusy(false);}}
   if(!['admin','leader'].includes(role)||(role!=='admin'&&ownMemberId===memberId)||!eligible.length)return null;
   return <div className={`pact-direct-verification${open ? ' pact-direct-verification--open' : ''}`}>
     {!open?<button type="button" onClick={load}>Verify Requirement</button>:<form onSubmit={record} style={formStyle}>

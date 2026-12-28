@@ -3,7 +3,7 @@ import {sharedSnapshot as onSnapshot} from '../lib/pactSharedSnapshot';
 import PermissionsAdministration from '../components/PermissionsAdministration';
 import PersonalReadiness from '../components/PersonalReadiness';
 import MemberCapabilities from '../components/MemberCapabilities';
-import ResourcesDashboard, {useResourcePrintConfirmation, ResourcesPrintBadge, AuthenticationCardAdministration} from '../components/ResourcesDashboard';
+import ResourcesDashboard, {useResourcePrintConfirmation, useFieldManualPrintConfirmation, ResourcesPrintBadge, AuthenticationCardAdministration} from '../components/ResourcesDashboard';
 
 import React, {useEffect, useRef, useState} from 'react';
 import Layout from '@theme/Layout';
@@ -92,6 +92,7 @@ export default function Portal() {
   const [profileAuthorized,setProfileAuthorized]=useState(false);
   const role=effectiveMembershipRole(roleRecord,member);
   const printConfirmation = useResourcePrintConfirmation(user?.uid, memberId, Boolean(user?.emailVerified && memberId && profileAuthorized && member && canAccessPortal(member)));
+  const manualConfirmation = useFieldManualPrintConfirmation(user?.uid, memberId, Boolean(user?.emailVerified && memberId && profileAuthorized && member && canAccessPortal(member)));
 
   const [tab, setTab] = useState('training');
   const previousDashboard = useRef('training');
@@ -709,7 +710,7 @@ export default function Portal() {
 
               <button aria-current={tab === 'resources' ? 'page' : undefined} onClick={() => setTab('resources')}>
                 Resources
-                <ResourcesPrintBadge confirmation={printConfirmation}/>
+                <ResourcesPrintBadge confirmation={printConfirmation} manualConfirmation={manualConfirmation}/>
               </button>
 
               {['admin', 'leader'].includes(role) && (
@@ -809,6 +810,9 @@ export default function Portal() {
                 member={member}
                 memberId={memberId}
                 key={memberId}
+                printConfirmation={printConfirmation}
+                manualConfirmation={manualConfirmation}
+                onOpenResources={()=>setTab('resources')}
               />
             )}
 
@@ -828,7 +832,7 @@ export default function Portal() {
             {tab === 'resources' && (
               <>
                 <h1 className={styles.dashboardTitle}>Resources Dashboard</h1>
-                <ResourcesDashboard key={user.uid + '-' + memberId} uid={user.uid} printConfirmation={printConfirmation} />
+                <ResourcesDashboard key={user.uid + '-' + memberId} uid={user.uid} printConfirmation={printConfirmation} manualConfirmation={manualConfirmation} />
               </>
             )}
 
@@ -1027,7 +1031,25 @@ function ClaimProfile({user, notify}) {
  // MY TRAINING DASHBOARD
  // ======================================================
 
-function Training({member, memberId}) {
+function binderResourceStatus(confirmation, notPublishedLabel) {
+  if (!confirmation?.ready) return {label:confirmation?.unavailable ? 'Unavailable' : 'Checking…', complete:false, tone:'unverified'};
+  if (confirmation.version === 0) return {label:notPublishedLabel, complete:true, tone:'optional'};
+  return {label:confirmation.checked ? '✓ Print confirmed' : 'Print confirmation needed', complete:confirmation.checked, tone:confirmation.checked ? 'verified' : 'pending'};
+}
+
+// Public certification page destinations; new tabs preserve portal state.
+const CERTIFICATION_REQUIREMENT_LINKS = {
+  '1.6': 'https://provoauxiliarycommunicationsteam.com/docs/resources/apparel/',
+  '2.7': 'https://training.fema.gov/programs/independent-study/courseoverview.aspx?code=IS-100.c&lang=en',
+  '2.8': 'https://training.fema.gov/programs/independent-study/courseoverview.aspx?code=IS-700.b&lang=en',
+  '3.3': 'https://training.fema.gov/programs/independent-study/courseoverview.aspx?code=IS-800.d&lang=en',
+};
+const CERTIFICATION_BINDER_LINKS = {
+  'Provo Street Map': 'https://provoauxiliarycommunicationsteam.com/files/provo-street-map.pdf',
+  'PACT District & Frequency Map': 'https://provoauxiliarycommunicationsteam.com/files/pact-map-v1-2.pdf',
+};
+
+function Training({member, memberId, printConfirmation, manualConfirmation, onOpenResources}) {
   const [claims, setClaims] = useState([]);
   const [claimsReady, setClaimsReady] = useState(false);
   const [claimsError, setClaimsError] = useState('');
@@ -1041,6 +1063,9 @@ function Training({member, memberId}) {
   }, [memberId]);
   const currentLevel = Number(member?.certificationLevel || 0);
   const nextLevel = currentLevel < 4 ? currentLevel + 1 : null;
+  const manualBinder = binderResourceStatus(manualConfirmation, 'Coming Soon — not required yet');
+  const cardBinder = binderResourceStatus(printConfirmation, 'Not currently issued — not required yet');
+  const binderResourcesReady = manualBinder.complete && cardBinder.complete;
   const categories = ['Prerequisites', 'Equipment', 'Training', 'Participation', 'Optional'];
   const [netRecords, setNetRecords] = useState([]);
   const [netError, setNetError] = useState('');
@@ -1091,7 +1116,7 @@ function Training({member, memberId}) {
   const participationProgress = calculateParticipationProgress(claims, currentLevel);
 
   return (
-    <section>
+    <section className="pact-certification-dashboard">
       <h1 className={styles.dashboardTitle}>Training Dashboard</h1>
 
       <p>Review certification requirements, monitor your progress, and submit completed activities for verification.</p>
@@ -1123,8 +1148,7 @@ function Training({member, memberId}) {
                 </span>
               </summary>
               <div className="pact-training-details">
-                {group.description && <p>{group.description}</p>}
-                <p><a href={OFFICIAL_URL} target="_blank" rel="noopener noreferrer">Official Level {group.level} requirements</a></p>
+                <p><a className="button button--outline button--primary button--sm" href={OFFICIAL_URL} target="_blank" rel="noopener noreferrer">Official Level {group.level} requirements</a></p>
                 {categories.map(category => {
                   const items = group.items.filter(item => item.optional ? category === 'Optional' : (item.category || 'Training') === category);
                   if (!items.length) return null;
@@ -1140,6 +1164,9 @@ function Training({member, memberId}) {
 
                         const canRequest = !completed && isMemberSubmittable(item) &&
                           !requirementClaims.some(c => c.requirementId === item.id && c.status === 'pending');
+                        const binder = item.id === '1.4';
+                        const binderInProgress = binder && currentLevel === 0;
+                        const binderBlocked = binderInProgress && !binderResourcesReady;
                         const badgeStatus = completed
                           ? 'verified'
                           : status === 'pending'
@@ -1165,13 +1192,14 @@ function Training({member, memberId}) {
                             <span aria-hidden="true">{completed ? '✓' : '○'}</span>
                             <div>
                               <div className="pact-training-requirement-heading">
-                                <strong>{item.id} — {item.title}</strong>
+                                <strong>{item.id} — {CERTIFICATION_REQUIREMENT_LINKS[item.id] ?
+                                  <a href={CERTIFICATION_REQUIREMENT_LINKS[item.id]} target="_blank" rel="noopener noreferrer">{item.title}</a> : item.title}</strong>
                                 <span className={`pact-request-status pact-request-status--${badgeStatus} pact-training-inline-status`}>
                                   {badgeLabel}
                                 </span>
                                 {canRequest && (
                                   <button type="button" className="button button--outline button--primary button--sm pact-inline-request-button"
-                                    disabled={!requirementReady} aria-expanded={inlineRequest === item.id}
+                                    disabled={!requirementReady || binderBlocked} aria-expanded={inlineRequest === item.id}
                                     onClick={()=>setInlineRequest(old=>old===item.id?'':item.id)}>
                                     {requirementError ? 'Verification unavailable' : !requirementReady ? 'Loading verification status...' : inlineRequest===item.id ? 'Close Request' : 'Request Verification'}
                                   </button>
@@ -1183,7 +1211,41 @@ function Training({member, memberId}) {
                               {item.requiredCount && !attendance && (
                                 <p><small>Required: {item.requiredCount}</small></p>
                               )}
-                              {item.details?.length > 0 && (
+                              {binder ? <>
+                                <ul>
+                                  {[
+                                    ['PACT Field Manual', manualBinder],
+                                    ['Authentication Card', cardBinder],
+                                  ].map(([label, resource]) => <li key={label}>
+                                    <a href="#resources" onClick={e => {
+                                      e.preventDefault();
+                                      onOpenResources();
+                                    }}>{label}</a>{' '}
+                                    <span
+                                      role="status"
+                                      className={`pact-request-status pact-request-status--${resource.tone}`}
+                                      style={resource.tone === 'optional' ? {
+                                        backgroundColor: 'var(--ifm-color-emphasis-200)',
+                                        color: 'var(--ifm-color-emphasis-800)',
+                                        borderColor: 'var(--ifm-color-emphasis-300)',
+                                      } : undefined}
+                                    >{resource.label}</span>
+                                  </li>)}
+                                  {[
+                                    'Provo Street Map',
+                                    'PACT District & Frequency Map',
+                                    'Notebook',
+                                    'Zipper pouch with writing utensils',
+                                    'Radio manual for handheld radio',
+                                  ].map(detail => <li key={detail}>{CERTIFICATION_BINDER_LINKS[detail] ?
+                                    <a href={CERTIFICATION_BINDER_LINKS[detail]} target="_blank" rel="noopener noreferrer">{detail}</a> : detail}</li>)}
+                                </ul>
+                                
+                                {binderInProgress ? <>
+                                  {!completed && binderBlocked && <p><small>Confirm the current issued resources before requesting verification. Unpublished or unissued resources are not required yet.</small></p>}
+                                  <p><small>Print confirmations are member-reported; leadership still verifies the documentation binder. Existing approvals remain valid.</small></p>
+                                </> : <p><small>Print confirmations reflect current resources and do not affect previously earned certifications.</small></p>}
+                              </> : item.details?.length > 0 && (
                                 <ul>{item.details.map(detail => <li key={detail}>{detail}</li>)}</ul>
                               )}
                               {item.note && <p><small>{item.note}</small></p>}
@@ -1192,7 +1254,7 @@ function Training({member, memberId}) {
                               )}
 
 
-                              {canRequest && inlineRequest === item.id && requirementReady && (
+                              {canRequest && !binderBlocked && inlineRequest === item.id && requirementReady && (
                                 <InlineRequirementRequest key={`${memberId}-${item.id}`} memberId={memberId} item={item} onClose={()=>setInlineRequest('')}/>
                               )}
                             </div>

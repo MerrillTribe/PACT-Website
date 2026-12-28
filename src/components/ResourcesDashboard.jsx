@@ -189,14 +189,104 @@ export function useResourcePrintConfirmation(uid, memberId, enabled) {
     error:saveState.scope === scope ? saveState.error : '', confirmPrinted};
 }
 
-export function ResourcesPrintBadge({confirmation}) {
-  if (!confirmation.pending) return null;
-  return <span className="pact-tab-pending pact-resource-print-badge"
-    title="Print and confirm the current authentication card"
-    aria-label="1 pending action: print the authentication card">1</span>;
+// Field Manual metadata is managed by leadership in the Firebase console.
+const fieldManualRef = () => doc(db, 'memberResources', 'fieldManual');
+const fieldManualReceiptRef = memberId => doc(db, 'fieldManualPrintReceipts', memberId);
+function validFieldManual(data) {
+  return Boolean(data && typeof data.published === 'boolean' &&
+    Number.isSafeInteger(data.version) && data.version >= 1 && data.version <= 2147483647 &&
+    (!data.published || (typeof data.downloadUrl === 'string' &&
+      (/^https:\/\/[^\s]+$/i.test(data.downloadUrl) || /^\/(?!\/)[^\s\\]+$/.test(data.downloadUrl)))));
 }
 
-export default function ResourcesDashboard({uid, printConfirmation}) {
+export function useFieldManualPrintConfirmation(uid, memberId, enabled) {
+  const scope = enabled && uid && memberId ? uid + ':' + memberId : null;
+  const [manualState, setManualState] = useState({scope:null, status:'loading', version:0});
+  const [receiptState, setReceiptState] = useState({scope:null, status:'loading', version:0, printed:false});
+  const [saveState, setSaveState] = useState({scope:null, busy:false, error:''});
+  const savingRef = useRef(null);
+
+  useEffect(() => {
+    setManualState({scope, status:'loading', version:0});
+    setReceiptState({scope, status:'loading', version:0, printed:false});
+    setSaveState({scope, busy:false, error:''});
+    if (!scope || !db) return;
+    let subscribed = true;
+    const stopManual = onSnapshot(fieldManualRef(), {includeMetadataChanges:true}, snapshot => {
+      if (!subscribed) return;
+      if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
+        setManualState({scope, status:'checking', version:0});
+        return;
+      }
+      const data = snapshot.exists() ? snapshot.data() : null;
+      if (data && !validFieldManual(data)) {
+        setManualState({scope, status:'error', version:0});
+      } else {
+        setManualState({scope, status:'ready', version:data?.published ? data.version : 0, downloadUrl:data?.published ? data.downloadUrl : ''});
+      }
+    }, () => {
+      if (subscribed) setManualState({scope, status:'error', version:0});
+    });
+    const stopReceipt = onSnapshot(fieldManualReceiptRef(memberId), {includeMetadataChanges:true}, snapshot => {
+      if (!subscribed) return;
+      if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
+        setReceiptState({scope, status:'checking', version:0, printed:false});
+        return;
+      }
+      const data = snapshot.exists() ? snapshot.data() : null;
+      if (data && (!Number.isSafeInteger(data.version) || data.version < 1 || typeof data.printed !== 'boolean')) {
+        setReceiptState({scope, status:'error', version:0, printed:false});
+      } else {
+        setReceiptState({scope, status:'ready', version:data?.version || 0, printed:data?.printed === true});
+      }
+    }, () => {
+      if (subscribed) setReceiptState({scope, status:'error', version:0, printed:false});
+    });
+    return () => {subscribed = false; stopManual(); stopReceipt();};
+  }, [scope, memberId]);
+
+  const ready = Boolean(scope && manualState.scope === scope && receiptState.scope === scope &&
+    manualState.status === 'ready' && receiptState.status === 'ready');
+  const version = ready ? manualState.version : 0;
+  const checked = version > 0 && receiptState.version === version && receiptState.printed;
+  const pending = ready && version > 0 && !checked;
+  const saving = saveState.scope === scope && saveState.busy;
+  const unavailable = Boolean(scope && ((manualState.scope === scope && manualState.status === 'error') ||
+    (receiptState.scope === scope && receiptState.status === 'error')));
+
+  async function confirmPrinted(printed, expectedVersion) {
+    if (!ready || !version || version !== expectedVersion || savingRef.current === scope) return;
+    savingRef.current = scope;
+    setSaveState({scope, busy:true, error:''});
+    try {
+      await runTransaction(db, async tx => {
+        const snapshot = await tx.get(fieldManualRef());
+        const current = snapshot.exists() ? snapshot.data() : null;
+        if (!validFieldManual(current) || !current.published || current.version !== expectedVersion)
+          throw new Error('Manual changed');
+        tx.set(fieldManualReceiptRef(memberId), {
+          version:expectedVersion, printed:printed === true, updatedAt:serverTimestamp(), updatedBy:uid,
+        });
+      });
+      setSaveState(previous => previous.scope === scope ? {scope, busy:false, error:''} : previous);
+    } catch {
+      setSaveState(previous => previous.scope === scope ? {scope, busy:false, error:'Unable to save your print confirmation. Check your connection and the current manual edition, then try again.'} : previous);
+    } finally {
+      if (savingRef.current === scope) savingRef.current = null;
+    }
+  }
+  return {ready, version, checked, pending, saving, unavailable, downloadUrl:ready ? manualState.downloadUrl || '' : '',
+    error:saveState.scope === scope ? saveState.error : '', confirmPrinted};
+}
+
+export function ResourcesPrintBadge({confirmation, manualConfirmation}) {
+  const count = Number(Boolean(confirmation.pending)) + Number(Boolean(manualConfirmation?.pending));
+  if (!count) return null;
+  const label = `${count} pending resource print confirmation${count === 1 ? '' : 's'}`;
+  return <span className="pact-tab-pending pact-resource-print-badge" title={label} aria-label={label}>{count}</span>;
+}
+
+export default function ResourcesDashboard({uid, printConfirmation, manualConfirmation}) {
   const logoUrl = useBaseUrl('/img/pact_logo_transparent.png');
   const [state, setState] = useState({status:'loading', card:null});
   const [shown, setShown] = useState(false);
@@ -311,7 +401,7 @@ export default function ResourcesDashboard({uid, printConfirmation}) {
     </div>}
     {feedback && <p className="pact-resources-note" role="status">{feedback}</p>}
   </section>
-  <FieldManualResource/>
+  <FieldManualResource confirmation={manualConfirmation}/>
   </div>;
 }
 
@@ -409,14 +499,26 @@ function AuthenticationCardAdminControls({uid}) {
   </section>;
 }
 
-// The manual is intentionally a placeholder until an approved file is available.
-function FieldManualResource() {
+// The manual does not become a certification requirement until published.
+function FieldManualResource({confirmation}) {
+  const {ready, version, checked, saving, unavailable, error, downloadUrl, confirmPrinted} = confirmation;
   return <section className="pact-resources-panel" aria-labelledby="pact-field-manual-title">
     <div className="pact-resources-heading pact-field-manual-heading">
       <h2 id="pact-field-manual-title">PACT Field Manual</h2>
-      <span className="pact-field-manual-status">Coming Soon</span>
+      <span className="pact-field-manual-status">{!ready ? (unavailable ? 'Unavailable' : 'Checking…') : version > 0 ? versionLabel(version) : 'Coming Soon'}</span>
     </div>
-    <p className="pact-field-manual-copy">The PACT Field Manual will be available for download here once published.</p>
+    {!ready ? <p className="pact-field-manual-copy" role="status">{unavailable ? 'Unable to check the current manual. Check your connection or contact PACT Leadership.' : 'Checking the current manual…'}</p> : version === 0 ? <p className="pact-field-manual-copy">The PACT Field Manual will be available for download here once published.</p> : <>
+      <p className="pact-field-manual-copy">Download and print the current edition for your documentation binder.</p>
+      <div className="pact-resources-actions">
+        <a className="button button--primary" href={downloadUrl} target="_blank" rel="noopener noreferrer">View / Download Manual</a>
+      </div>
+      <div className="pact-auth-print-confirmation">
+        <label>
+          <input type="checkbox" checked={checked} disabled={saving} onChange={e => confirmPrinted(e.target.checked, version)}/>
+          <span>I have printed the current PACT Field Manual ({versionLabel(version)}).</span>
+        </label>
+        <small role="status">{error || (saving ? 'Saving confirmation…' : checked ? 'Print confirmation saved.' : 'This confirmation resets when a new edition is published.')}</small>
+      </div>
+    </>}
   </section>;
 }
-
