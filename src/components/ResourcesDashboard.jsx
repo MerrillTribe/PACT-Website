@@ -234,7 +234,7 @@ export function useFieldManualPrintConfirmation(uid, memberId, enabled) {
         return;
       }
       const data = snapshot.exists() ? snapshot.data() : null;
-      if (data && (!Number.isSafeInteger(data.version) || data.version < 1 || typeof data.printed !== 'boolean')) {
+      if (data && (!Number.isSafeInteger(data.version) || data.version < 0 || typeof data.printed !== 'boolean')) {
         setReceiptState({scope, status:'error', version:0, printed:false});
       } else {
         setReceiptState({scope, status:'ready', version:data?.version || 0, printed:data?.printed === true});
@@ -248,22 +248,23 @@ export function useFieldManualPrintConfirmation(uid, memberId, enabled) {
   const ready = Boolean(scope && manualState.scope === scope && receiptState.scope === scope &&
     manualState.status === 'ready' && receiptState.status === 'ready');
   const version = ready ? manualState.version : 0;
-  const checked = version > 0 && receiptState.version === version && receiptState.printed;
+  const checked = ready && receiptState.version === version && receiptState.printed;
   const pending = ready && version > 0 && !checked;
   const saving = saveState.scope === scope && saveState.busy;
   const unavailable = Boolean(scope && ((manualState.scope === scope && manualState.status === 'error') ||
     (receiptState.scope === scope && receiptState.status === 'error')));
 
   async function confirmPrinted(printed, expectedVersion) {
-    if (!ready || !version || version !== expectedVersion || savingRef.current === scope) return;
+    if (!ready || version !== expectedVersion || savingRef.current === scope) return;
     savingRef.current = scope;
     setSaveState({scope, busy:true, error:''});
     try {
       await runTransaction(db, async tx => {
         const snapshot = await tx.get(fieldManualRef());
         const current = snapshot.exists() ? snapshot.data() : null;
-        if (!validFieldManual(current) || !current.published || current.version !== expectedVersion)
-          throw new Error('Manual changed');
+        if (current && !validFieldManual(current)) throw new Error('Manual metadata invalid');
+        const currentVersion = current?.published ? current.version : 0;
+        if (currentVersion !== expectedVersion) throw new Error('Manual changed');
         tx.set(fieldManualReceiptRef(memberId), {
           version:expectedVersion, printed:printed === true, updatedAt:serverTimestamp(), updatedBy:uid,
         });
@@ -501,24 +502,97 @@ function AuthenticationCardAdminControls({uid}) {
 
 // The manual does not become a certification requirement until published.
 function FieldManualResource({confirmation}) {
+  const placeholderUrl = useBaseUrl("/files/pact-field-manual.pdf");
   const {ready, version, checked, saving, unavailable, error, downloadUrl, confirmPrinted} = confirmation;
+  const [printFeedback, setPrintFeedback] = useState('');
+  const manualUrl = version > 0 ? downloadUrl : placeholderUrl;
+
+  function printManual() {
+    if (!ready || version < 1 || !downloadUrl) return;
+    const url = new URL(downloadUrl, window.location.href);
+    setPrintFeedback('');
+    // Cross-origin PDFs cannot be printed by this portal; open the PDF viewer instead.
+    if (url.origin !== window.location.origin) {
+      window.open(url.href, '_blank', 'noopener,noreferrer');
+      setPrintFeedback('Use the Print command in the opened PDF viewer.');
+      return;
+    }
+    // Printable PDF preview. The embedded viewer also provides its own print control.
+    const win = window.open('', '_blank', 'width=1000,height=780');
+    if (!win) {
+      setPrintFeedback('Allow pop-ups to print the manual, or use View Manual and print from the PDF viewer.');
+      return;
+    }
+    win.opener = null;
+    const document = win.document;
+    document.title = 'Print PACT Field Manual';
+    document.body.style.cssText = 'margin:0;font:15px system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;';
+    const toolbar = document.createElement('div');
+    toolbar.style.cssText = 'padding:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#f0f2f4;color:#172b43';
+    const print = document.createElement('button');
+    print.textContent = 'Print Manual';
+    print.type = 'button';
+    print.disabled = true;
+    print.style.cssText = 'padding:9px 16px;cursor:pointer;font:inherit;font-weight:600;';
+    const open = document.createElement('a');
+    open.href = url.href;
+    open.target = '_blank';
+    open.rel = 'noopener noreferrer';
+    open.textContent = 'Open PDF directly';
+    const status = document.createElement('span');
+    status.textContent = 'Loading PDF preview...';
+    const frame = document.createElement('iframe');
+    frame.title = 'PACT Field Manual PDF';
+    frame.style.cssText = 'border:0;width:100%;flex:1;min-height:0';
+    function requestPrint() {
+      try {
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+        status.textContent = 'If no print dialog appeared, use the PDF viewer print icon or Open PDF directly.';
+      } catch {
+        status.textContent = 'Use the PDF viewer print icon, or Open PDF directly and print there.';
+      }
+    }
+    print.addEventListener('click', requestPrint);
+    frame.addEventListener('load', () => {
+      print.disabled = false;
+      status.textContent = 'Use Print Manual or the print icon in the PDF viewer.';
+    }, {once:true});
+    toolbar.append(print, open, status);
+    frame.src = url.href;
+    document.body.append(toolbar, frame);
+    win.focus();
+  }
+
   return <section className="pact-resources-panel" aria-labelledby="pact-field-manual-title">
-    <div className="pact-resources-heading pact-field-manual-heading">
-      <h2 id="pact-field-manual-title">PACT Field Manual</h2>
-      <span className="pact-field-manual-status">{!ready ? (unavailable ? 'Unavailable' : 'Checking…') : version > 0 ? versionLabel(version) : 'Coming Soon'}</span>
+    <div className="pact-resources-heading">
+      <div>
+        <h2 id="pact-field-manual-title">PACT Field Manual</h2>
+        <p>Operational reference for PACT members.</p>
+      </div>
     </div>
-    {!ready ? <p className="pact-field-manual-copy" role="status">{unavailable ? 'Unable to check the current manual. Check your connection or contact PACT Leadership.' : 'Checking the current manual…'}</p> : version === 0 ? <p className="pact-field-manual-copy">The PACT Field Manual will be available for download here once published.</p> : <>
-      <p className="pact-field-manual-copy">Download and print the current edition for your documentation binder.</p>
-      <div className="pact-resources-actions">
-        <a className="button button--primary" href={downloadUrl} target="_blank" rel="noopener noreferrer">View / Download Manual</a>
-      </div>
-      <div className="pact-auth-print-confirmation">
-        <label>
-          <input type="checkbox" checked={checked} disabled={saving} onChange={e => confirmPrinted(e.target.checked, version)}/>
-          <span>I have printed the current PACT Field Manual ({versionLabel(version)}).</span>
-        </label>
-        <small role="status">{error || (saving ? 'Saving confirmation…' : checked ? 'Print confirmation saved.' : 'This confirmation resets when a new edition is published.')}</small>
-      </div>
-    </>}
+    <aside className="pact-auth-info" aria-label="About the PACT Field Manual">
+      <p>The PACT Field Manual is intended as a consolidated reference for communications procedures, training, exercises, and emergency deployments.</p>
+    </aside>
+    {ready && version > 0 && <p>Keep a printed copy of the current manual in your documentation binder for deployments and exercises.</p>}
+    <div className="pact-resources-status" aria-live="polite">
+      {ready && version > 0 ? <>
+        <span className="pact-resource-status-tag current">Current version</span><strong>{versionLabel(version)}</strong>
+      </> : ready ? <>
+        <span className="pact-resource-status-tag">Coming Soon</span><span>The manual is not yet published.</span>
+      </> : <span>{unavailable ? 'Unable to check the current manual. Check your connection or contact PACT Leadership.' : 'Checking the current manual…'}</span>}
+    </div>
+    {ready && <div className="pact-resources-actions">
+      <a className="button button--primary" href={manualUrl} target="_blank" rel="noopener noreferrer">View Manual</a>
+      {version > 0 && <button className="button button--secondary" type="button" onClick={printManual}>Print Manual</button>}
+    </div>}
+    {ready && printFeedback && <p className="pact-resources-note" role="status">{printFeedback}</p>}
+    {ready && version > 0 && <div className="pact-auth-print-confirmation">
+      <label>
+        <input type="checkbox" checked={checked} disabled={saving} onChange={e => confirmPrinted(e.target.checked, version)}/>
+        <span>I have printed the current PACT Field Manual ({versionLabel(version)}).</span>
+      </label>
+      <small role="status">{error || (saving ? 'Saving confirmation…' : checked ? 'Print confirmation saved. This confirmation resets when a new edition is published.' : 'This confirmation resets when a new edition is published.')}</small>
+    </div>}
   </section>;
 }
